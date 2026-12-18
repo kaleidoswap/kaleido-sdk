@@ -1,15 +1,11 @@
 import type { LogLevel, LogLevelName, SdkLogger } from '../logging.js';
 
-export interface KaleidoConfig {
-    /** Base URL for the Kaleidoswap Maker API. Defaults to https://api.signet.kaleidoswap.com */
-    baseUrl?: string;
-    /** URL for the RGB Lightning Node (e.g. http://localhost:3001) */
-    nodeUrl?: string;
-    /** Optional API key for authenticated maker API requests */
+export interface RlnConfig {
+    /** Base URL of the RGB Lightning Node API (e.g. http://localhost:3001). */
+    nodeUrl: string;
+    /** Bearer token for the node API, when the node requires authentication. */
     apiKey?: string;
-    /** Optional bearer token for authenticated RLN node requests */
-    nodeApiKey?: string;
-    /** Request timeout in seconds (default: 30) */
+    /** Request timeout in seconds (default: 30). */
     timeout?: number;
     /** Log level. Defaults to `LogLevel.SILENT`. */
     logLevel?: LogLevel | LogLevelName;

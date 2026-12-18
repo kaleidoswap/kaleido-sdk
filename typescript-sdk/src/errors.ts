@@ -1,4 +1,4 @@
-export class KaleidoError extends Error {
+export class RlnError extends Error {
     /** Error code for programmatic handling */
     readonly code: string;
     /** HTTP status code (if applicable) */
@@ -8,7 +8,7 @@ export class KaleidoError extends Error {
 
     constructor(code: string, message: string, statusCode?: number, details?: string) {
         super(message);
-        this.name = 'KaleidoError';
+        this.name = 'RlnError';
         this.code = code;
         this.statusCode = statusCode;
         this.details = details;
@@ -27,96 +27,45 @@ export class KaleidoError extends Error {
     }
 }
 
-export class APIError extends KaleidoError {
+export class APIError extends RlnError {
     constructor(message: string, statusCode: number, details?: string) {
         super('API_ERROR', `API Error (${statusCode}): ${message}`, statusCode, details);
         this.name = 'APIError';
     }
 }
 
-export class NetworkError extends KaleidoError {
+export class NetworkError extends RlnError {
     constructor(message: string) {
         super('NETWORK_ERROR', message);
         this.name = 'NetworkError';
     }
 }
 
-export class ValidationError extends KaleidoError {
+export class ValidationError extends RlnError {
     constructor(message: string, statusCode: number = 400) {
         super('VALIDATION_ERROR', message, statusCode);
         this.name = 'ValidationError';
     }
 }
 
-export class TimeoutError extends KaleidoError {
+export class TimeoutError extends RlnError {
     constructor(message: string) {
         super('TIMEOUT_ERROR', message);
         this.name = 'TimeoutError';
     }
 }
 
-export class WebSocketError extends KaleidoError {
-    constructor(message: string) {
-        super('WEBSOCKET_ERROR', message);
-        this.name = 'WebSocketError';
-    }
-}
-
-export class NotFoundError extends KaleidoError {
+export class NotFoundError extends RlnError {
     constructor(message: string) {
         super('NOT_FOUND', message, 404);
         this.name = 'NotFoundError';
     }
 }
 
-export class ConfigError extends KaleidoError {
+export class ConfigError extends RlnError {
     constructor(message: string) {
         super('CONFIG_ERROR', message);
         this.name = 'ConfigError';
-    }
-}
-
-export class SwapError extends KaleidoError {
-    readonly swapId?: string;
-
-    constructor(message: string, swapId?: string) {
-        super('SWAP_ERROR', message, undefined, swapId);
-        this.name = 'SwapError';
-        this.swapId = swapId;
-    }
-}
-
-export class NodeNotConfiguredError extends KaleidoError {
-    constructor() {
-        super(
-            'NODE_NOT_CONFIGURED',
-            'RGB Node not configured. This operation requires a connected RGB Lightning Node.',
-        );
-        this.name = 'NodeNotConfiguredError';
-    }
-}
-
-export class QuoteExpiredError extends KaleidoError {
-    constructor() {
-        super('QUOTE_EXPIRED', 'Quote has expired');
-        this.name = 'QuoteExpiredError';
-    }
-}
-
-export class InsufficientBalanceError extends KaleidoError {
-    readonly requiredAmount: number;
-    readonly availableAmount: number;
-    readonly asset?: string;
-
-    constructor(requiredAmount: number, availableAmount: number, asset?: string) {
-        const msg = asset
-            ? `Insufficient ${asset} balance: need ${requiredAmount}, have ${availableAmount}`
-            : `Insufficient balance: need ${requiredAmount}, have ${availableAmount}`;
-        super('INSUFFICIENT_BALANCE', msg);
-        this.name = 'InsufficientBalanceError';
-        this.requiredAmount = requiredAmount;
-        this.availableAmount = availableAmount;
-        this.asset = asset;
     }
 }
 
@@ -163,7 +112,7 @@ export function mapHttpError(error: {
     status: number;
     statusText: string;
     data?: HttpErrorData;
-}): KaleidoError {
+}): RlnError {
     let message = error.statusText;
 
     if (error.data) {

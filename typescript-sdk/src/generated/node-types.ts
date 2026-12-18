@@ -1298,6 +1298,49 @@ export type paths = {
         patch?: never;
         trace?: never;
     };
+    '/link': {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link an RGB contract to another one
+         * @description Link an IFA contract to another contract on-chain, spending its link right. A contract can be linked only once.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    'application/json': components['schemas']['LinkRequest'];
+                };
+            };
+            responses: {
+                /** @description Successful operation */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        'application/json': components['schemas']['LinkResponse'];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     '/listassets': {
         parameters: {
             query?: never;
@@ -2623,6 +2666,28 @@ export type components = {
             /** @example 0 */
             offchain_inbound: number;
         };
+        AssetBFA: {
+            /** @example rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8 */
+            asset_id: string;
+            /** @example USDT */
+            ticker?: string | null;
+            /** @example Tether */
+            name: string;
+            /** @example asset details */
+            details?: string | null;
+            /** @example 0 */
+            precision: number;
+            /** @example 888 */
+            known_circulating_supply: number;
+            /** @example 1691160565 */
+            timestamp: number;
+            /** @example 1691161979 */
+            added_at: number;
+            balance: components['schemas']['AssetBalanceResponse'];
+            media?: components['schemas']['Media'] | null;
+            /** @description Where the reject list the asset commits to is published, if any */
+            reject_list?: components['schemas']['RejectListInfo'] | null;
+        };
         AssetCFA: {
             /** @example rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8 */
             asset_id: string;
@@ -2678,7 +2743,7 @@ export type components = {
             /** @example rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8 */
             asset_id: string;
             /** @example USDT */
-            ticker: string;
+            ticker?: string | null;
             /** @example Tether */
             name: string;
             /** @example asset details */
@@ -2697,8 +2762,8 @@ export type components = {
             added_at: number;
             balance: components['schemas']['AssetBalanceResponse'];
             media?: components['schemas']['Media'] | null;
-            /** @example https://some.domain/someasset/rejectlist */
-            reject_list_url?: string | null;
+            /** @description Where the reject list the asset commits to is published, if any */
+            reject_list?: components['schemas']['RejectListInfo'] | null;
         };
         AssetMetadataRequest: {
             /** @example rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8 */
@@ -2723,6 +2788,16 @@ export type components = {
             /** @example asset details */
             details?: string | null;
             token?: components['schemas']['Token'] | null;
+            /**
+             * @description ID of the contract that is linked from, if any
+             * @example null
+             */
+            linked_from_contract?: string | null;
+            /**
+             * @description ID of the contract that has been linked to, if linked by this node: a link assigns nothing, so no consignment received later carries it
+             * @example null
+             */
+            linked_to_contract?: string | null;
         };
         AssetNIA: {
             /** @example rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8 */
@@ -2768,6 +2843,8 @@ export type components = {
             | components['schemas']['AssignmentFungible']
             | components['schemas']['AssignmentNonFungible']
             | components['schemas']['AssignmentInflationRight']
+            | components['schemas']['AssignmentLinkRight']
+            | components['schemas']['AssignmentMintRight']
             | components['schemas']['AssignmentAny'];
         AssignmentAny: {
             /**
@@ -2800,6 +2877,20 @@ export type components = {
             /** @example 200 */
             value: number;
         };
+        AssignmentLinkRight: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: AssignmentLinkRightType;
+        };
+        AssignmentMintRight: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: AssignmentMintRightType;
+        };
         AssignmentNonFungible: {
             /**
              * @description discriminator enum property added by openapi-typescript
@@ -2812,6 +2903,30 @@ export type components = {
             backup_path: string;
             /** @example nodepassword */
             password: string;
+        };
+        /** @description Credentials for the RPC of the bitcoind node used as indexer. Only username and password are supported, not the cookie file. */
+        BitcoindAuth: components['schemas']['BitcoindAuthUserPass'];
+        /**
+         * @example {
+         *       "type": "UserPass",
+         *       "value": {
+         *         "username": "user",
+         *         "password": "password"
+         *       }
+         *     }
+         */
+        BitcoindAuthUserPass: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: BitcoindAuthUserPassType;
+            value: {
+                /** @example user */
+                username: string;
+                /** @example password */
+                password: string;
+            };
         };
         /**
          * @example Regtest
@@ -2888,6 +3003,8 @@ export type components = {
         CheckIndexerUrlRequest: {
             /** @example 127.0.0.1:50001 */
             indexer_url: string;
+            /** @example null */
+            bitcoind_auth?: components['schemas']['BitcoindAuth'] | null;
         };
         CheckIndexerUrlResponse: {
             indexer_protocol: components['schemas']['IndexerProtocol'];
@@ -2963,6 +3080,9 @@ export type components = {
             /** @example 1698325849 */
             expiration_timestamp?: number | null;
             transport_endpoints: string[];
+            /** @example a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90 */
+            public_key?: string | null;
+            encryption: components['schemas']['Encryption'];
             /** @example {} */
             unknown_query_params: {
                 [key: string]: string;
@@ -3003,6 +3123,8 @@ export type components = {
             data: number[];
         };
         EmptyResponse: Record<string, never>;
+        /** @enum {string} */
+        Encryption: Encryption;
         EstimateFeeRequest: {
             /** @example 7 */
             blocks: number;
@@ -3069,6 +3191,35 @@ export type components = {
         HTLCStatus: HTLCStatus;
         /** @enum {string} */
         IndexerProtocol: IndexerProtocol;
+        EvmChain: {
+            /**
+             * @description URL of a trusted EVM JSON-RPC endpoint connected to the chain, used to confirm mints of bridged (BFA) assets
+             * @example https://evm.example.com
+             */
+            rpc_url: string;
+            /**
+             * @description Minimum number of blocks, after the latest one, the block a mint commits to has to be when minting
+             * @example 20
+             */
+            min_mint_lock_blocks: number;
+            /**
+             * @description Maximum number of blocks, after the latest one, the block a mint commits to can be (received mints committing further are refused)
+             * @example 100
+             */
+            max_mint_lock_blocks: number;
+        };
+        EvmContractInfo: {
+            /**
+             * @description EIP-155 chain ID of the chain the contract is deployed on
+             * @example 1
+             */
+            chain_id: number;
+            /**
+             * @description Address of the contract, hex-encoded with the 0x prefix
+             * @example 0x5fbdb2315678afecb367f032d93f642f64180aa3
+             */
+            address: string;
+        };
         InflateRequest: {
             /** @example rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8 */
             asset_id: string;
@@ -3143,13 +3294,30 @@ export type components = {
              */
             inflation_amounts: number[];
             /** @example USDT */
-            ticker: string;
+            ticker?: string | null;
             /** @example Tether */
             name: string;
             /** @example 0 */
             precision: number;
             /** @example https://some.domain/someasset/rejectlist */
             reject_list_url?: string | null;
+            /**
+             * @description Whether to issue the contract with its link right (on a separate UTXO), which can be spent once to link the contract to another one
+             * @default false
+             * @example false
+             */
+            link_right: boolean;
+            /**
+             * @description ID of the contract that is linked from, which needs to be known to the node, to check its schema supports links and it is unlinked, unless skip_contract_checks is true
+             * @example null
+             */
+            linked_from_contract?: string | null;
+            /**
+             * @description Whether to skip the checks on linked_from_contract, e.g. to link from a contract the node doesn't know
+             * @default false
+             * @example false
+             */
+            skip_contract_checks: boolean;
         };
         IssueAssetIFAResponse: {
             asset: components['schemas']['AssetIFA'];
@@ -3242,6 +3410,26 @@ export type components = {
                 indexer_url: string;
             };
         };
+        LinkRequest: {
+            /** @example rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8 */
+            asset_id: string;
+            /** @example rgb:qVBLRsmQ-HDxnHan-fWkAw2E-iZyVGBH-Lst_Wr0-ccA8EFw */
+            linked_to_contract: string;
+            /** @example 5 */
+            fee_rate: number;
+            /** @example 1 */
+            min_confirmations: number;
+            /**
+             * @description Whether to skip the checks on linked_to_contract, which otherwise needs to be known to the node and to have been issued linked from the contract, e.g. to link to a contract the node doesn't know
+             * @default false
+             * @example false
+             */
+            skip_contract_checks: boolean;
+        };
+        LinkResponse: {
+            /** @example 7c2c95b9c2aa0a7d140495b664de7973b76561de833f0dd84def3efa08941664 */
+            txid: string;
+        };
         ListAssetsRequest: {
             /**
              * @example [
@@ -3258,6 +3446,7 @@ export type components = {
             uda: components['schemas']['AssetUDA'][] | null;
             cfa: components['schemas']['AssetCFA'][] | null;
             ifa: components['schemas']['AssetIFA'][] | null;
+            bfa: components['schemas']['AssetBFA'][] | null;
         };
         ListChannelsResponse: {
             channels: components['schemas']['Channel'][];
@@ -3507,6 +3696,11 @@ export type components = {
             witness_data?: components['schemas']['WitnessData'] | null;
             assignment: components['schemas']['Assignment'];
             transport_endpoints: string[];
+            /** @example a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90 */
+            public_key?: string | null;
+            encryption: components['schemas']['Encryption'];
+            /** @example 1691160565 */
+            expiration_timestamp?: number | null;
         };
         /** @enum {string} */
         RecipientType: RecipientType;
@@ -3543,6 +3737,28 @@ export type components = {
         };
         /** @enum {string} */
         RefreshTransferStatus: RefreshTransferStatus;
+        RejectListInfo:
+            | components['schemas']['RejectListInfoUrl']
+            | components['schemas']['RejectListInfoEvm'];
+        /** @description A reject list kept by a contract deployed on an EVM-compatible chain */
+        RejectListInfoEvm: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: RejectListInfoEvmType;
+            value: components['schemas']['EvmContractInfo'];
+        };
+        /** @description A reject list served at a URL */
+        RejectListInfoUrl: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: RejectListInfoUrlType;
+            /** @example https://some.domain/someasset/rejectlist */
+            value: string;
+        };
         RestoreRequest: {
             /** @example /path/to/the/backup/file */
             backup_path: string;
@@ -3577,6 +3793,11 @@ export type components = {
              *     ]
              */
             transport_endpoints: string[];
+            /**
+             * @description Whether the consignment and media sent through the proxy must, may or must not be encrypted for this node, defaulting to Required if null
+             * @example null
+             */
+            encryption?: components['schemas']['Encryption'] | null;
         };
         RgbInvoiceResponse: {
             /** @example bcrt:utxob:cbgHUJ4e-7QyKY4U-Jsj5AZw-oI0gxZh-7fxQY2_-tFFUAZN-4CgpX */
@@ -3637,6 +3858,8 @@ export type components = {
             min_confirmations: number;
             /** @example 1695811760 */
             expiration_timestamp: number;
+            /** @example rpc://127.0.0.1:3000/json-rpc */
+            sender_transport_endpoint?: string | null;
             /**
              * @example {
              *       "rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8": [
@@ -3648,7 +3871,9 @@ export type components = {
              *           },
              *           "transport_endpoints": [
              *             "rpc://127.0.0.1:3000/json-rpc"
-             *           ]
+             *           ],
+             *           "public_key": "a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+             *           "encryption": "Required"
              *         },
              *         {
              *           "recipient_id": "utxob:3GkRrhR-fFXDLIZ6-0anqGuzU-hHn4NeS-tUoyOdT-8SuVcZ0-5OZvvi",
@@ -3658,7 +3883,9 @@ export type components = {
              *           },
              *           "transport_endpoints": [
              *             "rpc://127.0.0.1:3000/json-rpc"
-             *           ]
+             *           ],
+             *           "public_key": "a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+             *           "encryption": "Required"
              *         }
              *       ],
              *       "rgb:d8qDVS5X-ICVG2uM-CPr3yO4-lfBhgjt-7FN1EPE-ApY1LcM": [
@@ -3670,7 +3897,9 @@ export type components = {
              *           },
              *           "transport_endpoints": [
              *             "rpc://127.0.0.1:3000/json-rpc"
-             *           ]
+             *           ],
+             *           "public_key": "a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+             *           "encryption": "Required"
              *         }
              *       ]
              *     }
@@ -3835,8 +4064,8 @@ export type components = {
             recipient_id?: string | null;
             /** @example efed66f5309396ff43c8a09941c8103d9d5bbffd473ad9f13013ac89fb6b4671:0 */
             receive_utxo?: string | null;
-            /** @example null */
-            change_utxo?: string | null;
+            /** @example [] */
+            change_utxos: string[];
             /** @example 1691171612 */
             expiration_timestamp?: number | null;
             transport_endpoints: components['schemas']['TransferTransportEndpoint'][];
@@ -3863,6 +4092,16 @@ export type components = {
             ldk_chain_sync: components['schemas']['LdkChainSync'];
             /** @example 127.0.0.1:50001 */
             indexer_url: string;
+            /** @example null */
+            bitcoind_auth?: components['schemas']['BitcoindAuth'] | null;
+            /**
+             * @description EVM chains used to confirm mints of bridged (BFA) assets, by EIP-155 chain ID. Each endpoint is checked when unlocking. Ignored on mainnet, where bridged assets aren't supported.
+             * @default {}
+             * @example {}
+             */
+            evm_chains: {
+                [key: string]: components['schemas']['EvmChain'];
+            };
             announce_addresses: string[];
             /** @example nodeAlias */
             announce_alias?: string | null;
@@ -3913,6 +4152,7 @@ export enum AssetSchema {
     Uda = 'Uda',
     Cfa = 'Cfa',
     Ifa = 'Ifa',
+    Bfa = 'Bfa',
 }
 export enum AssignmentAnyType {
     Any = 'Any',
@@ -3923,8 +4163,17 @@ export enum AssignmentFungibleType {
 export enum AssignmentInflationRightType {
     InflationRight = 'InflationRight',
 }
+export enum AssignmentLinkRightType {
+    LinkRight = 'LinkRight',
+}
+export enum AssignmentMintRightType {
+    MintRight = 'MintRight',
+}
 export enum AssignmentNonFungibleType {
     NonFungible = 'NonFungible',
+}
+export enum BitcoindAuthUserPassType {
+    UserPass = 'UserPass',
 }
 export enum BitcoinNetwork {
     Mainnet = 'Mainnet',
@@ -3939,12 +4188,18 @@ export enum ChannelStatus {
     Opened = 'Opened',
     Closing = 'Closing',
 }
+export enum Encryption {
+    Required = 'Required',
+    Unsupported = 'Unsupported',
+    Optional = 'Optional',
+}
 export enum HTLCStatus {
     Pending = 'Pending',
     Succeeded = 'Succeeded',
     Failed = 'Failed',
 }
 export enum IndexerProtocol {
+    Bitcoind = 'Bitcoind',
     Electrum = 'Electrum',
     Esplora = 'Esplora',
 }
@@ -3977,6 +4232,12 @@ export enum RefreshTransferStatus {
     WaitingCounterparty = 'WaitingCounterparty',
     WaitingConfirmations = 'WaitingConfirmations',
 }
+export enum RejectListInfoEvmType {
+    Evm = 'Evm',
+}
+export enum RejectListInfoUrlType {
+    Url = 'Url',
+}
 export enum SwapStatus {
     Waiting = 'Waiting',
     Pending = 'Pending',
@@ -4006,6 +4267,8 @@ export enum TransferKind {
     Send = 'Send',
     Inflation = 'Inflation',
     Burn = 'Burn',
+    Link = 'Link',
+    Mint = 'Mint',
 }
 export enum TransportType {
     JsonRpc = 'JsonRpc',

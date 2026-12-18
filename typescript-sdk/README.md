@@ -1,57 +1,53 @@
-# Kaleidoswap SDK — TypeScript / JavaScript
+# RLN SDK — TypeScript / JavaScript
 
-[![npm package](https://img.shields.io/npm/v/kaleido-sdk?label=npm%20package)](https://www.npmjs.com/package/kaleido-sdk)
+[![npm package](https://img.shields.io/npm/v/@kaleidoswap/rln-sdk?label=npm%20package)](https://www.npmjs.com/package/@kaleidoswap/rln-sdk)
 
-TypeScript SDK for trading RGB assets on the Lightning Network via the Kaleidoswap protocol.
+Typed client for the [RGB Lightning Node](https://github.com/kaleidoswap/rgb-lightning-node) HTTP API.
+0.1.x targets RLN v0.11.0.
 
-## Installation
+## Install
 
 ```bash
-npm install kaleido-sdk
-# or: pnpm add kaleido-sdk
+npm install @kaleidoswap/rln-sdk
+# or: pnpm add @kaleidoswap/rln-sdk
 ```
 
-## Quick Start
-
-The SDK exposes two sub-clients depending on what you need:
-
-| Sub-client | Config key | What it does |
-|---|---|---|
-| `client.maker` | `baseUrl` | Kaleidoswap market API — assets, quotes, swap orders, LSP |
-| `client.rln` | `nodeUrl` | Your RGB Lightning Node — wallet, channels, payments, RGB assets |
+## Usage
 
 ```typescript
-import { KaleidoClient } from 'kaleido-sdk';
+import { RlnClient } from '@kaleidoswap/rln-sdk';
 
-// Zero-config — defaults to signet
-const client = KaleidoClient.create();
-const assets = await client.maker.listAssets();
-
-// Maker API only
-const client = KaleidoClient.create({
-  baseUrl: 'https://api.signet.kaleidoswap.com',
+const node = RlnClient.create({
+    nodeUrl: 'http://localhost:3001',
+    apiKey: process.env.RLN_TOKEN, // only for nodes started with authentication
+    timeout: 30, // seconds
 });
-const assets = await client.maker.listAssets();
 
-// Node only (baseUrl still defaults to signet)
-const client = KaleidoClient.create({
-  nodeUrl: 'http://localhost:3001',
-});
-const info = await client.rln.getNodeInfo();
-
-// Both together
-const client = KaleidoClient.create({
-  baseUrl: 'https://api.signet.kaleidoswap.com',
-  nodeUrl: 'http://localhost:3001',
-});
-const pairs    = await client.maker.listPairs();
-const channels = await client.rln.listChannels();
+const info = await node.getNodeInfo();
+const balance = await node.getBtcBalance();
+const channels = await node.listChannels();
 ```
 
-## Documentation
+All request and response types are exported from the package root (`NodeInfoResponse`,
+`AssetBFA`, `LinkRequest`, ...), and errors extend `RlnError` (`APIError`, `ValidationError`,
+`NotFoundError`, `TimeoutError`, ...).
 
-Full usage guide, API reference, and examples at **https://docs.kaleidoswap.com/sdk/introduction**
+### Nostr Wallet Connect
 
-## License
+```typescript
+import { NWCClient, createNwcRlnClient } from '@kaleidoswap/rln-sdk/nwc';
 
-MIT
+const node = createNwcRlnClient(new NWCClient(connectionUri));
+const info = await node.getNodeInfo();
+```
+
+Only the methods the wallet service exposes over NWC are available on this transport.
+
+## Development
+
+```bash
+pnpm install
+pnpm generate:types   # regenerate src/generated/ from ../specs/rgb-lightning-node.yaml
+pnpm test:unit
+pnpm build
+```

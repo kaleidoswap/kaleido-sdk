@@ -3,9 +3,10 @@
  */
 
 import { HttpClient } from './http-client.js';
-import { APIError, TimeoutError, assertResponse } from './errors.js';
+import { APIError, ConfigError, TimeoutError, assertResponse } from './errors.js';
 import { createLogger, LogState } from './logging.js';
 import type { ComponentLogger } from './logging.js';
+import type { RlnConfig } from './types/config.js';
 import { AssetSchema, SyncKeychainOneOf0, SyncStrategy } from './node-types-ext.js';
 import type {
     InitRequest,
@@ -45,6 +46,15 @@ import type {
     IssueAssetCFAResponse,
     IssueAssetUDARequest,
     IssueAssetUDAResponse,
+    LinkRequest,
+    LinkResponse,
+    RefreshResponse,
+    GetConsignmentRequest,
+    GetConsignmentResponse,
+    ProvideOutOfBandAckRequest,
+    ProvideOutOfBandAckResponse,
+    ProvideOutOfBandConsignmentRequest,
+    ProvideOutOfBandConsignmentResponse,
     SendRgbRequest,
     SendRgbResponse,
     ListTransfersRequest,
@@ -135,19 +145,58 @@ function _parseListSwapsResponse(raw: string): unknown {
 }
 
 export class RlnClient {
-    private http: HttpClient;
+    private readonly http?: HttpClient;
     private readonly _log: ComponentLogger;
     private readonly _nodeOverride?: RlnNodeClient;
+    readonly logState: LogState;
 
-    constructor(http: HttpClient, logState: LogState = new LogState(), nodeClient?: RlnNodeClient) {
+    /**
+     * Prefer {@link RlnClient.create}. The constructor takes an HTTP client, an
+     * injected transport (e.g. NWC, see `createNwcRlnClient`), or both.
+     */
+    constructor(
+        http: HttpClient | undefined,
+        logState: LogState = new LogState(),
+        nodeClient?: RlnNodeClient,
+    ) {
+        if (!http && !nodeClient) {
+            throw new ConfigError('RlnClient needs an HTTP client or a node transport.');
+        }
         this.http = http;
+        this.logState = logState;
         this._log = createLogger('rln', logState);
         this._nodeOverride = nodeClient;
     }
 
+    /**
+     * Create a client for the node at `config.nodeUrl`.
+     *
+     * @example
+     * const node = RlnClient.create({ nodeUrl: 'http://localhost:3001' });
+     * const info = await node.getNodeInfo();
+     */
+    static create(config: RlnConfig): RlnClient {
+        const logState = new LogState(config.logLevel, config.logger);
+        const http = new HttpClient(
+            {
+                nodeUrl: config.nodeUrl,
+                apiKey: config.apiKey,
+                timeout: (config.timeout ?? 30) * 1000,
+            },
+            logState,
+        );
+        return new RlnClient(http, logState);
+    }
+
     /** The node-call surface: an injected transport if provided, else HTTP. */
     private get node(): RlnNodeClient {
-        return this._nodeOverride ?? (this.http.node as unknown as RlnNodeClient);
+        if (this._nodeOverride) {
+            return this._nodeOverride;
+        }
+        if (!this.http) {
+            throw new ConfigError('RlnClient has no node transport.');
+        }
+        return this.http.node as unknown as RlnNodeClient;
     }
 
     // ============================================================================
@@ -349,6 +398,14 @@ export class RlnClient {
         return result;
     }
 
+    /** Link an IFA contract to another contract on-chain, spending its link right. */
+    async link(body: LinkRequest): Promise<LinkResponse> {
+        this._log.info('link(): asset_id=%s', body.asset_id);
+        const result = assertResponse(await this.node.POST('/link', { body }));
+        this._log.info('link() -> ok');
+        return result;
+    }
+
     async sendRgb(body: SendRgbRequest): Promise<SendRgbResponse> {
         this._log.info('sendRgb()');
         const result = assertResponse(await this.node.POST('/sendrgb', { body }));
@@ -361,9 +418,10 @@ export class RlnClient {
         return assertResponse(await this.node.POST('/listtransfers', { body }));
     }
 
-    async refreshTransfers(body?: RefreshRequest): Promise<void> {
+    /** Refresh pending RGB transfers; returns the transfers whose status changed. */
+    async refreshTransfers(body?: RefreshRequest): Promise<RefreshResponse> {
         this._log.debug('refreshTransfers()');
-        assertResponse(
+        return assertResponse(
             await this.node.POST('/refreshtransfers', {
                 body: { ...body, filter: body?.filter ?? [], skip_sync: body?.skip_sync ?? false },
             }),
@@ -385,6 +443,28 @@ export class RlnClient {
     async failTransfers(body: FailTransfersRequest): Promise<FailTransfersResponse> {
         this._log.info('failTransfers()');
         return assertResponse(await this.node.POST('/failtransfers', { body }));
+    }
+
+    /** Get the consignment of a send, to hand it to the recipient out of band. */
+    async getConsignment(body: GetConsignmentRequest): Promise<GetConsignmentResponse> {
+        this._log.debug('getConsignment(): txid=%s', body.txid);
+        return assertResponse(await this.node.POST('/getconsignment', { body }));
+    }
+
+    /** Provide the consignment of an incoming transfer received out of band. */
+    async provideOutOfBandConsignment(
+        body: ProvideOutOfBandConsignmentRequest,
+    ): Promise<ProvideOutOfBandConsignmentResponse> {
+        this._log.info('provideOutOfBandConsignment()');
+        return assertResponse(await this.node.POST('/provideoutofbandconsignment', { body }));
+    }
+
+    /** Provide the recipient's ACK of an outgoing transfer, received out of band. */
+    async provideOutOfBandAck(
+        body: ProvideOutOfBandAckRequest,
+    ): Promise<ProvideOutOfBandAckResponse> {
+        this._log.info('provideOutOfBandAck()');
+        return assertResponse(await this.node.POST('/provideoutofbandack', { body }));
     }
 
     // ============================================================================
@@ -474,9 +554,7 @@ export class RlnClient {
     ): Promise<DecodeSwapstringResponse> {
         this._log.debug('decodeSwapstring()');
         const requestBody = typeof body === 'string' ? { swapstring: body } : body;
-        return assertResponse(
-            await this.http.node.POST('/decodeswapstring', { body: requestBody }),
-        );
+        return assertResponse(await this.node.POST('/decodeswapstring', { body: requestBody }));
     }
 
     async getInvoiceStatus(body: InvoiceStatusRequest): Promise<InvoiceStatusResponse> {
@@ -534,7 +612,7 @@ export class RlnClient {
     }
 
     async close(): Promise<void> {
-        await this.http.close();
+        await this.http?.close();
     }
 
     async makerInit(body: MakerInitRequest): Promise<MakerInitResponse> {

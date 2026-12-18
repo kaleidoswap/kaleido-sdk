@@ -11,19 +11,15 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SPECS_DIR="$ROOT_DIR/specs"
 BACKUP_DIR="$ROOT_DIR/specs/backup"
 
-# Default URLs
-RGB_NODE_URL="${RGB_NODE_URL:-https://raw.githubusercontent.com/kaleidoswap/rgb-lightning-node/master/openapi.yaml}"
-MAKER_SPEC_URL="${MAKER_SPEC_URL:-https://raw.githubusercontent.com/kaleidoswap/specs/main/kaleidoswap.json}"
+# The RLN release the SDK targets: its spec, not master's, is what the SDK is built from.
+RLN_REF="${RLN_REF:-v0.11.0}"
+RGB_NODE_URL="${RGB_NODE_URL:-https://raw.githubusercontent.com/kaleidoswap/rgb-lightning-node/${RLN_REF}/openapi.yaml}"
 
 # Parse arguments
 DO_BACKUP=true
 CHANGED=false
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --maker-url)
-            MAKER_SPEC_URL="$2"
-            shift 2
-            ;;
         --rgb-url)
             RGB_NODE_URL="$2"
             shift 2
@@ -36,7 +32,6 @@ while [[ $# -gt 0 ]]; do
             echo "Usage: $0 [options]"
             echo ""
             echo "Options:"
-            echo "  --maker-url URL   Override the Kaleidoswap Maker API spec URL"
             echo "  --rgb-url URL     Override the RGB Lightning Node API spec URL"
             echo "  --no-backup       Skip backing up existing specs before overwriting"
             echo "  --help            Display this help message"
@@ -100,9 +95,6 @@ download_spec() {
 
 # Download RGB Lightning Node spec
 download_spec "$RGB_NODE_URL" "$SPECS_DIR/rgb-lightning-node.yaml" "RGB Lightning Node API"
-
-# Download Kaleidoswap Maker spec
-download_spec "$MAKER_SPEC_URL" "$SPECS_DIR/kaleidoswap.json" "Kaleidoswap Maker API"
 
 echo ""
 if [[ "$CHANGED" == true ]]; then

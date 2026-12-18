@@ -1,24 +1,13 @@
 """
-Tests for KaleidoClient.
+Tests for RlnClient.
 """
 
+import logging
 from unittest.mock import AsyncMock, patch
 
 import pytest
 
-from kaleido_sdk import (
-    KaleidoClient,
-    KaleidoConfig,
-    NetworkError,
-    NodeNotConfiguredError,
-    TimeoutError,
-    ValidationError,
-    get_sdk_name,
-    get_version,
-    parse_raw_amount,
-    to_display_amount,
-)
-from kaleido_sdk.rln import (
+from rln_sdk import (
     AssetBalanceResponse,
     AssetSchema,
     CreateUtxosRequest,
@@ -27,51 +16,60 @@ from kaleido_sdk.rln import (
     DecodeSwapstringRequest,
     DecodeSwapstringResponse,
     EmptyResponse,
+    LinkRequest,
+    LinkResponse,
     ListAssetsRequest,
     MakerExecuteRequest,
+    NetworkError,
+    ProvideOutOfBandConsignmentRequest,
+    RlnClient,
+    RlnConfig,
     SyncKeychain1,
     SyncOptions,
     SyncRequest,
     SyncStrategy,
+    TimeoutError,
+    ValidationError,
+    get_sdk_name,
+    get_version,
+    parse_raw_amount,
+    to_display_amount,
 )
 
 
-class TestKaleidoClient:
-    """Tests for KaleidoClient."""
+@pytest.fixture
+def rln(node_url: str) -> RlnClient:
+    """RlnClient pointed at a node that is never contacted (calls are mocked)."""
+    return RlnClient.create(node_url)
 
-    def test_create_basic(self, base_url: str) -> None:
-        """Test basic client creation."""
-        client = KaleidoClient.create(base_url=base_url)
-        assert client is not None
-        assert not client.has_node()
 
-    def test_create_with_node(self, base_url: str, node_url: str) -> None:
-        """Test client creation with node URL."""
-        client = KaleidoClient.create(base_url=base_url, node_url=node_url)
-        assert client is not None
-        assert client.has_node()
+class TestRlnClientCreate:
+    """Tests for RlnClient construction."""
 
-    def test_create_from_config(self, config: KaleidoConfig) -> None:
-        """Test client creation from config object."""
-        client = KaleidoClient.from_config(config)
-        assert client is not None
+    def test_create(self, node_url: str) -> None:
+        client = RlnClient.create(node_url)
+        assert isinstance(client, RlnClient)
+        assert client._http._config.node_url == node_url
+        assert client._http._config.max_retries == 0
 
-    def test_maker_property(self, client: KaleidoClient) -> None:
-        """Test maker property returns MakerClient."""
-        from kaleido_sdk import MakerClient
+    def test_create_with_options(self, node_url: str) -> None:
+        client = RlnClient.create(
+            node_url, api_key="token", timeout=5, max_retries=2, log_level=logging.DEBUG
+        )
+        config = client._http._config
+        assert (config.api_key, config.timeout, config.max_retries) == ("token", 5, 2)
+        assert client._http._build_headers()["Authorization"] == "Bearer token"
 
-        assert isinstance(client.maker, MakerClient)
+    def test_create_from_config(self, config: RlnConfig) -> None:
+        client = RlnClient.from_config(config)
+        assert isinstance(client, RlnClient)
 
-    def test_rln_property_without_node(self, client: KaleidoClient) -> None:
-        """Test rln property raises error without node configured."""
-        with pytest.raises(NodeNotConfiguredError):
-            _ = client.rln
-
-    def test_rln_property_with_node(self, client_with_node: KaleidoClient) -> None:
-        """Test rln property returns RlnClient with node configured."""
-        from kaleido_sdk import RlnClient
-
-        assert isinstance(client_with_node.rln, RlnClient)
+    async def test_context_manager_closes(self, node_url: str) -> None:
+        client = RlnClient.create(node_url)
+        with patch.object(client._http, "close", new_callable=AsyncMock) as close:
+            async with client:
+                pass
+        close.assert_awaited_once()
 
 
 class TestUtilityFunctions:
@@ -127,7 +125,7 @@ class TestUtilityFunctions:
     def test_get_sdk_name(self) -> None:
         """Test get_sdk_name returns expected name."""
         name = get_sdk_name()
-        assert name == "kaleido-sdk"
+        assert name == "rln-sdk"
 
 
 # =============================================================================
@@ -138,8 +136,7 @@ class TestUtilityFunctions:
 class TestCreateUtxosFeeRate:
     """create_utxos must serialize the current generated request shape."""
 
-    async def test_fee_rate_sent_as_int(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_fee_rate_sent_as_int(self, rln: RlnClient) -> None:
         with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
             mock.return_value = {}
             await rln.create_utxos(
@@ -151,8 +148,7 @@ class TestCreateUtxosFeeRate:
             assert isinstance(sent["fee_rate"], int)
             assert sent["fee_rate"] == 1
 
-    async def test_fee_rate_none_omitted(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_fee_rate_none_omitted(self, rln: RlnClient) -> None:
         with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
             mock.return_value = {}
             await rln.create_utxos(
@@ -164,8 +160,7 @@ class TestCreateUtxosFeeRate:
             assert sent["fee_rate"] == 1
             assert sent["skip_sync"] is False
 
-    async def test_fee_rate_whole_number(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_fee_rate_whole_number(self, rln: RlnClient) -> None:
         with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
             mock.return_value = {}
             await rln.create_utxos(CreateUtxosRequest(up_to=False, fee_rate=4, skip_sync=False))
@@ -178,8 +173,7 @@ class TestCreateUtxosFeeRate:
 class TestDecodeRgbInvoiceType:
     """decode_rgb_invoice must return DecodeRGBInvoiceResponse."""
 
-    async def test_returns_correct_type(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_returns_correct_type(self, rln: RlnClient) -> None:
         fake = {
             "recipient_id": "utxob:abc",
             "recipient_type": "Witness",
@@ -189,6 +183,7 @@ class TestDecodeRgbInvoiceType:
             "expiration_timestamp": 1700000000,
             "transport_endpoints": ["rpc://proxy.example.com/json-rpc"],
             "unknown_query_params": {},
+            "encryption": "Optional",
         }
         with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
             mock.return_value = fake
@@ -205,8 +200,7 @@ class TestDecodeRgbInvoiceType:
 class TestDecodeSwapstring:
     """decode_swapstring must send the generated request and parse its response."""
 
-    async def test_decodes_string_input(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_decodes_string_input(self, rln: RlnClient) -> None:
         fake = {
             "qty_from": 30,
             "qty_to": 10,
@@ -234,8 +228,7 @@ class TestDecodeSwapstring:
 class TestMakerExecuteType:
     """maker_execute must return EmptyResponse."""
 
-    async def test_returns_empty_response(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_returns_empty_response(self, rln: RlnClient) -> None:
         fake = {}
         with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
             mock.return_value = fake
@@ -246,7 +239,7 @@ class TestMakerExecuteType:
         assert isinstance(result, EmptyResponse)
 
     def test_type_exported_from_package(self) -> None:
-        from kaleido_sdk.rln import EmptyResponse as Exported
+        from rln_sdk import EmptyResponse as Exported
 
         assert Exported is EmptyResponse
 
@@ -254,8 +247,7 @@ class TestMakerExecuteType:
 class TestSyncRgbWalletRequest:
     """sync_rgb_wallet must send the regenerated /sync request body."""
 
-    async def test_sends_default_sync_request(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_sends_default_sync_request(self, rln: RlnClient) -> None:
         with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
             mock.return_value = {}
             await rln.sync_rgb_wallet()
@@ -267,8 +259,7 @@ class TestSyncRgbWalletRequest:
                 "options": {"keychain": "Colored", "strategy": "FastSync"}
             }
 
-    async def test_accepts_explicit_sync_request(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_accepts_explicit_sync_request(self, rln: RlnClient) -> None:
         request = SyncRequest(
             options=SyncOptions(
                 keychain=SyncKeychain1(Vanilla={"lookback": 20}),
@@ -298,9 +289,9 @@ class TestListAssetsEnumSerialization:
         dumped = req.model_dump(exclude_none=True)
         assert isinstance(dumped["filter_asset_schemas"][0], AssetSchema)
 
-    async def test_node_post_serializes_enums(self, client_with_node: KaleidoClient) -> None:
+    async def test_node_post_serializes_enums(self, rln: RlnClient) -> None:
         """HttpClient.node_post must produce JSON-safe dicts for enum fields."""
-        http = client_with_node.rln._http
+        http = rln._http
         body = ListAssetsRequest(filter_asset_schemas=[AssetSchema.NIA])
 
         with patch.object(http, "_request", new_callable=AsyncMock) as mock:
@@ -314,8 +305,7 @@ class TestListAssetsEnumSerialization:
 class TestListAssetsIfaParsing:
     """IFA assets must survive list_assets response normalization."""
 
-    async def test_list_assets_preserves_ifa_entries(self, client_with_node: KaleidoClient) -> None:
-        rln = client_with_node.rln
+    async def test_list_assets_preserves_ifa_entries(self, rln: RlnClient) -> None:
         fake = {
             "nia": [],
             "uda": [],
@@ -340,7 +330,6 @@ class TestListAssetsIfaParsing:
                         "offchain_inbound": 0,
                     },
                     "media": None,
-                    "reject_list_url": None,
                 }
             ],
         }
@@ -361,18 +350,18 @@ class TestConnectionErrorHandling:
     async def test_connection_error_wrapped(self) -> None:
         """httpx.ConnectError should be wrapped in NetworkError."""
 
-        client = KaleidoClient.create(base_url="http://invalid.nonexistent.domain")
+        client = RlnClient.create("http://invalid.nonexistent.domain")
         with pytest.raises(NetworkError) as exc_info:
-            await client.maker.list_assets()
+            await client.get_node_info()
 
         assert "Network error" in str(exc_info.value) or "Failed to connect" in str(exc_info.value)
         assert exc_info.value.code == "NETWORK_ERROR"
 
     async def test_dns_error_user_friendly(self) -> None:
         """DNS resolution failure should give user-friendly error."""
-        client = KaleidoClient.create(base_url="http://does-not-exist.local")
+        client = RlnClient.create("http://does-not-exist.local")
         with pytest.raises(NetworkError) as exc_info:
-            await client.maker.list_assets()
+            await client.get_node_info()
 
         error_msg = str(exc_info.value)
         assert "Failed to connect" in error_msg or "Network error" in error_msg
@@ -381,12 +370,73 @@ class TestConnectionErrorHandling:
 class TestUnlockWalletTimeoutHandling:
     """unlock_wallet should surface a clear hint on timeout."""
 
-    async def test_unlock_timeout_contains_resync_hint(
-        self, client_with_node: KaleidoClient
-    ) -> None:
-        rln = client_with_node.rln
+    async def test_unlock_timeout_contains_resync_hint(self, rln: RlnClient) -> None:
         with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
             mock.side_effect = TimeoutError("Request timed out")
 
             with pytest.raises(TimeoutError, match="it may still be syncing"):
                 await rln.unlock_wallet({"password": "secret"})
+
+
+class TestListAssetsBfaParsing:
+    """BFA assets must survive list_assets response normalization."""
+
+    async def test_list_assets_keeps_bfa_entries(self, rln: RlnClient) -> None:
+        fake = {
+            "nia": [],
+            "bfa": [
+                {
+                    "asset_id": "rgb:bfa",
+                    "ticker": None,
+                    "name": "USDT",
+                    "details": None,
+                    "precision": 6,
+                    "known_circulating_supply": 100,
+                    "timestamp": 1700000000,
+                    "added_at": 1700000001,
+                    "balance": {
+                        "settled": 100,
+                        "future": 100,
+                        "spendable": 100,
+                        "offchain_outbound": 0,
+                        "offchain_inbound": 0,
+                    },
+                    "media": None,
+                }
+            ],
+        }
+        with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
+            mock.return_value = fake
+            result = await rln.list_assets([AssetSchema.BFA])
+
+        assert result.bfa is not None and len(result.bfa) == 1
+        assert result.bfa[0].ticker is None
+        assert result.bfa[0].balance.spendable == 100
+
+
+class TestNewEndpoints:
+    """Endpoints added for RLN 0.11."""
+
+    async def test_link(self, rln: RlnClient) -> None:
+        with patch.object(rln._http, "node_post", new_callable=AsyncMock) as mock:
+            mock.return_value = {"txid": "ab" * 32}
+            result = await rln.link(
+                LinkRequest(
+                    asset_id="rgb:a", linked_to_contract="rgb:b", fee_rate=2, min_confirmations=1
+                )
+            )
+        assert mock.call_args[0][0] == "/link"
+        assert isinstance(result, LinkResponse)
+        assert result.txid == "ab" * 32
+
+    async def test_provide_out_of_band_consignment_is_multipart(self, rln: RlnClient) -> None:
+        with patch.object(rln._http, "node_post_multipart", new_callable=AsyncMock) as mock:
+            mock.return_value = {"transfers": {}}
+            await rln.provide_out_of_band_consignment(
+                ProvideOutOfBandConsignmentRequest(file=b"consignment", media=[b"m0", b"m1"])
+            )
+        path = mock.call_args[0][0]
+        files = mock.call_args[1]["files"]
+        assert path == "/provideoutofbandconsignment"
+        assert [name for name, _ in files] == ["file", "media", "media"]
+        assert files[0][1][1] == b"consignment"

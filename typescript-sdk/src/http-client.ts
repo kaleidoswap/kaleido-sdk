@@ -1,24 +1,21 @@
 /**
- * HTTP Client for Kaleidoswap API
+ * HTTP client for the RGB Lightning Node API
  *
  * Type-safe wrapper using openapi-fetch for automatic type inference
  */
 
 import createClient from 'openapi-fetch';
 import type { Middleware } from 'openapi-fetch';
-import type { paths } from './generated/api-types.js';
 import type { paths as nodePaths } from './generated/node-types.js';
 import { ConfigError, TimeoutError } from './errors.js';
 import { createLogger, LogState } from './logging.js';
 
 export interface HttpClientConfig {
-    baseUrl?: string;
-    nodeUrl?: string;
-    /** Bearer token for the maker API (baseUrl). */
+    /** Base URL of the RGB Lightning Node API (e.g. http://localhost:3001). */
+    nodeUrl: string;
+    /** Bearer token for the node API, when the node requires authentication. */
     apiKey?: string;
-    /** Bearer token for the RLN node API (nodeUrl). Kept separate from
-     * `apiKey` so the node credential is never sent to the maker or vice versa. */
-    nodeApiKey?: string;
+    /** Request timeout in milliseconds. */
     timeout?: number;
 }
 
@@ -88,73 +85,22 @@ function _createFetchWithTimeout(timeoutMs?: number): typeof fetch | undefined {
 }
 
 export class HttpClient {
-    private makerClient?: ReturnType<typeof createClient<paths>>;
-    private nodeClient?: ReturnType<typeof createClient<nodePaths>>;
-    private config: HttpClientConfig;
-    private _logState: LogState;
+    private readonly nodeClient: ReturnType<typeof createClient<nodePaths>>;
 
     constructor(config: HttpClientConfig, logState: LogState = new LogState()) {
-        this.config = config;
-        const fetchWithTimeout = _createFetchWithTimeout(config.timeout);
-
-        if (config.baseUrl) {
-            this.makerClient = createClient<paths>({
-                baseUrl: config.baseUrl,
-                headers: config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : undefined,
-                fetch: fetchWithTimeout,
-            });
-            this.makerClient.use(_createLoggingMiddleware(logState));
+        if (!config.nodeUrl) {
+            throw new ConfigError('Node API not configured. Provide "nodeUrl".');
         }
-
-        if (config.nodeUrl) {
-            this.nodeClient = createClient<nodePaths>({
-                baseUrl: config.nodeUrl,
-                headers: config.nodeApiKey
-                    ? { Authorization: `Bearer ${config.nodeApiKey}` }
-                    : undefined,
-                fetch: fetchWithTimeout,
-            });
-            this.nodeClient.use(_createLoggingMiddleware(logState));
-        }
-
-        this._logState = logState;
-    }
-
-    get maker() {
-        if (!this.makerClient) {
-            throw new ConfigError(
-                'Maker API not configured. Provide "baseUrl" when creating the client.',
-            );
-        }
-        return this.makerClient;
+        this.nodeClient = createClient<nodePaths>({
+            baseUrl: config.nodeUrl,
+            headers: config.apiKey ? { Authorization: `Bearer ${config.apiKey}` } : undefined,
+            fetch: _createFetchWithTimeout(config.timeout),
+        });
+        this.nodeClient.use(_createLoggingMiddleware(logState));
     }
 
     get node() {
-        if (!this.nodeClient) {
-            throw new ConfigError(
-                'Node API not configured. Provide "nodeUrl" when creating the client.',
-            );
-        }
         return this.nodeClient;
-    }
-
-    enableNodeClient(nodeUrl: string): void {
-        this.nodeClient = createClient<nodePaths>({
-            baseUrl: nodeUrl,
-            headers: this.config.nodeApiKey
-                ? { Authorization: `Bearer ${this.config.nodeApiKey}` }
-                : undefined,
-            fetch: _createFetchWithTimeout(this.config.timeout),
-        });
-        this.nodeClient.use(_createLoggingMiddleware(this._logState));
-    }
-
-    hasMakerClient(): boolean {
-        return this.makerClient !== undefined;
-    }
-
-    hasNodeClient(): boolean {
-        return this.nodeClient !== undefined;
     }
 
     async close(): Promise<void> {

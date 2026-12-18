@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-We take the security of the Kaleidoswap SDK seriously. If you have discovered a security vulnerability, please report it to us responsibly.
+We take the security of the RLN SDK seriously. If you have discovered a security vulnerability, please report it to us responsibly.
 
 ### How to Report
 
@@ -43,7 +43,7 @@ We currently provide security updates for the following versions:
 
 ## Security Best Practices
 
-When using the Kaleidoswap SDK, please follow these security best practices:
+When using the RLN SDK, please follow these security best practices:
 
 ### API Keys and Secrets
 
@@ -117,7 +117,7 @@ When using the Kaleidoswap SDK, please follow these security best practices:
 
 ## Compliance
 
-The Kaleidoswap SDK is designed to be compliant with:
+The RLN SDK is designed to be compliant with:
 
 - SOC 2 Type II standards
 

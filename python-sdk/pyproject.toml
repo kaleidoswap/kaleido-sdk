@@ -3,9 +3,9 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "kaleido-sdk"
-version = "0.1.23"
-description = "Python SDK for the Kaleidoswap protocol - Trade RGB assets on Lightning Network"
+name = "rln-sdk"
+version = "0.1.0"
+description = "Python SDK for the RGB Lightning Node (rgb-lightning-node) API"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -23,11 +23,10 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
 ]
-keywords = ["bitcoin", "lightning", "rgb", "swap", "trading", "sdk"]
+keywords = ["bitcoin", "lightning", "rgb", "rgb-lightning-node", "sdk"]
 dependencies = [
     "httpx>=0.27.0",
-    "websockets>=12.0",
-    "pydantic[email]>=2.0",
+    "pydantic>=2.0",
 ]
 
 [project.optional-dependencies]
@@ -41,10 +40,10 @@ dev = [
 [project.urls]
 Homepage = "https://kaleidoswap.com"
 Documentation = "https://docs.kaleidoswap.com"
-Repository = "https://github.com/kaleidoswap/kaleido-sdk"
+Repository = "https://github.com/kaleidoswap/rln-sdk"
 
 [tool.hatch.build.targets.wheel]
-packages = ["kaleido_sdk"]
+packages = ["rln_sdk"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

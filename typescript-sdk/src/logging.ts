@@ -1,41 +1,34 @@
 /**
- * Logging support for kaleido-sdk.
+ * Logging support for rln-sdk.
  *
  * Library logging policy:
  * - The SDK emits NO output by default (SILENT level — zero output unless you
- *   opt in by setting `logLevel` in KaleidoConfig).
+ *   opt in by setting `logLevel` in RlnConfig).
  * - The SDK NEVER configures output destinations or formats on its own; that
  *   is always the application's responsibility.
- * - Users opt in to SDK output by setting `logLevel` in KaleidoConfig.
- * - Users may supply their own logger via `logger` in KaleidoConfig; when
- *   present the SDK delegates every record to it instead of the built-in
- *   StreamLogger.
+ * - Users may supply their own logger via `logger` in RlnConfig; when present
+ *   the SDK delegates every record to it instead of the built-in StreamLogger.
  *
  * Named sub-components (mirroring the Python SDK):
- *   kaleido-sdk:http    HTTP requests, responses, latency
- *   kaleido-sdk:ws      WebSocket lifecycle and messages
- *   kaleido-sdk:maker   Quote, swap order, and atomic swap events
- *   kaleido-sdk:rln     RGB Lightning Node operations
+ *   rln-sdk:http    HTTP requests, responses, latency
+ *   rln-sdk:rln     RGB Lightning Node operations
  *
  * Quick start (application code only — never inside the SDK itself):
  * ```typescript
- * import { KaleidoClient, LogLevel } from 'kaleido-sdk';
+ * import { RlnClient, LogLevel } from '@kaleidoswap/rln-sdk';
  *
  * // Built-in stderr output at DEBUG level:
- * const client = KaleidoClient.create({
- *   baseUrl: 'https://api.signet.kaleidoswap.com',
- *   logLevel: LogLevel.DEBUG,
- * });
+ * const node = RlnClient.create({ nodeUrl: 'http://localhost:3001', logLevel: LogLevel.DEBUG });
  *
  * // Plug in your own logger (Winston, Pino, etc.):
- * const client = KaleidoClient.create({
- *   baseUrl: 'https://api.signet.kaleidoswap.com',
+ * const node = RlnClient.create({
+ *   nodeUrl: 'http://localhost:3001',
  *   logLevel: LogLevel.INFO,
- *   logger: myWinstonLogger,   // must have debug/info/warn/error methods
+ *   logger: myWinstonLogger, // must have debug/info/warn/error methods
  * });
  *
  * // Silence the http sub-component while keeping everything else:
- * import { setComponentLogLevel } from 'kaleido-sdk';
+ * import { setComponentLogLevel } from '@kaleidoswap/rln-sdk';
  * setComponentLogLevel('http', LogLevel.WARN);
  * ```
  */
@@ -146,7 +139,7 @@ export class StreamLogger implements SdkLogger {
     }
 }
 
-/** Per-instance log configuration. Each KaleidoClient instance owns one LogState. */
+/** Per-instance log configuration. Each RlnClient instance owns one LogState. */
 export class LogState {
     level: number;
     readonly componentLevels: Map<string, number> = new Map();
@@ -177,7 +170,7 @@ export function _levelNumber(level: LogLevel | LogLevelName): number {
         case 'silent':
             return LogLevel.SILENT;
         default:
-            throw new Error(`[kaleido-sdk] Unknown log level name: "${level}"`);
+            throw new Error(`[rln-sdk] Unknown log level name: "${level}"`);
     }
 }
 
@@ -199,7 +192,7 @@ export class ComponentLogger implements SdkLogger {
 
     constructor(component: string, state: LogState) {
         this._component = component;
-        this._prefix = `[kaleido-sdk:${component}]`;
+        this._prefix = `[rln-sdk:${component}]`;
         this._state = state;
     }
 

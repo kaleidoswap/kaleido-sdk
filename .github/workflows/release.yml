@@ -69,7 +69,7 @@ jobs:
           name: generated-sdk-models
           path: |
             typescript-sdk/src/generated/
-            python-sdk/kaleido_sdk/_generated/
+            python-sdk/rln_sdk/_generated/
           retention-days: 7
 
   # ── TypeScript SDK ───────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ jobs:
     needs: build-python-sdk
     environment:
       name: pypi-sdk
-      url: https://pypi.org/project/kaleido-sdk/
+      url: https://pypi.org/project/rln-sdk/
     steps:
       - uses: actions/setup-python@v6
         with:
@@ -231,7 +231,7 @@ jobs:
     needs: build-typescript-sdk
     environment:
       name: npm
-      url: https://www.npmjs.com/package/kaleido-sdk
+      url: https://www.npmjs.com/package/@kaleidoswap/rln-sdk
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4.4.0

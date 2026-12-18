@@ -3,12 +3,12 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SPECS_DIR="$ROOT_DIR/specs"
-OUTPUT_DIR="$ROOT_DIR/python-sdk/kaleido_sdk/_generated"
+OUTPUT_DIR="$ROOT_DIR/python-sdk/rln_sdk/_generated"
 
-echo "🔧 Generating Python Pydantic models for kaleido-sdk from OpenAPI specs..."
+echo "🔧 Generating Python Pydantic models for rln-sdk from the RLN OpenAPI spec..."
 
 # Validate spec files exist
-for spec in "$SPECS_DIR/kaleidoswap.json" "$SPECS_DIR/rgb-lightning-node.yaml"; do
+for spec in "$SPECS_DIR/rgb-lightning-node.yaml"; do
     [ -f "$spec" ] || { echo "❌ Missing spec file: $spec"; exit 1; }
 done
 
@@ -65,19 +65,17 @@ generate_model() {
     echo "     ✔ Written to ${output#$ROOT_DIR/}"
 }
 
-generate_model "$SPECS_DIR/kaleidoswap.json"        "$OUTPUT_DIR/api_types.py"
 generate_model "$SPECS_DIR/rgb-lightning-node.yaml" "$OUTPUT_DIR/node_types.py" --use-title-as-name
 
 # Create __init__.py exposing the two submodules
 cat > "$OUTPUT_DIR/__init__.py" << 'EOF'
 """
-Auto-generated Pydantic models from OpenAPI specifications.
+Auto-generated Pydantic models from the RGB Lightning Node OpenAPI spec.
 
 DO NOT EDIT MANUALLY - These files are auto-generated.
 Run `make generate-python-sdk-models` to regenerate.
 """
 
-from . import api_types as api_types
 from . import node_types as node_types
 EOF
 

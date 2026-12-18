@@ -1,1 +1,1 @@
-"""Tests for Kaleidoswap SDK."""
+"""Tests for the RLN SDK."""

@@ -1,55 +1,45 @@
 """
-Test fixtures and configuration for Kaleidoswap SDK tests.
+Test fixtures for the RLN SDK tests.
+
+Integration tests talk to a running RGB Lightning Node: set RLN_NODE_URL (and
+RLN_SECOND_NODE_URL for the tests that need a peer) to run them.
 """
+
+import os
+from collections.abc import AsyncIterator
 
 import pytest
 
-from kaleido_sdk import KaleidoClient, KaleidoConfig
-
-
-@pytest.fixture
-def base_url() -> str:
-    """Base URL for test API."""
-    return "http://localhost:8000"
+from rln_sdk import RlnClient, RlnConfig
 
 
 @pytest.fixture
 def node_url() -> str:
-    """Node URL for test API."""
-    return "http://localhost:3002"
+    """URL of the node under test."""
+    return os.environ.get("RLN_NODE_URL", "http://localhost:3002")
 
 
 @pytest.fixture
-def second_node_url() -> str:
-    """Second node URL for test API."""
-    return "http://localhost:3001"
-
-
-@pytest.fixture
-def config(base_url: str) -> KaleidoConfig:
+def config(node_url: str) -> RlnConfig:
     """Basic SDK configuration."""
-    return KaleidoConfig(base_url=base_url)
+    return RlnConfig(node_url=node_url)
 
 
 @pytest.fixture
-def config_with_node(base_url: str, node_url: str) -> KaleidoConfig:
-    """SDK configuration with node URL."""
-    return KaleidoConfig(base_url=base_url, node_url=node_url)
+async def node() -> AsyncIterator[RlnClient]:
+    """Client for the node at RLN_NODE_URL; skips the test when it is unset."""
+    url = os.environ.get("RLN_NODE_URL")
+    if not url:
+        pytest.skip("RLN_NODE_URL not set")
+    async with RlnClient.create(url, api_key=os.environ.get("RLN_API_KEY")) as client:
+        yield client
 
 
 @pytest.fixture
-def client(base_url: str) -> KaleidoClient:
-    """Basic KaleidoClient instance."""
-    return KaleidoClient.create(base_url=base_url)
-
-
-@pytest.fixture
-def client_with_node(base_url: str, node_url: str) -> KaleidoClient:
-    """KaleidoClient instance with node configured."""
-    return KaleidoClient.create(base_url=base_url, node_url=node_url)
-
-
-@pytest.fixture
-def second_client_with_node(base_url: str, second_node_url: str) -> KaleidoClient:
-    """KaleidoClient instance with second node configured."""
-    return KaleidoClient.create(base_url=base_url, node_url=second_node_url)
+async def second_node() -> AsyncIterator[RlnClient]:
+    """Client for a peer node at RLN_SECOND_NODE_URL; skips the test when it is unset."""
+    url = os.environ.get("RLN_SECOND_NODE_URL")
+    if not url:
+        pytest.skip("RLN_SECOND_NODE_URL not set")
+    async with RlnClient.create(url, api_key=os.environ.get("RLN_API_KEY")) as client:
+        yield client

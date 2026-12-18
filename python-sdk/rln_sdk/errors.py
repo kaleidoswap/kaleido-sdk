@@ -1,5 +1,5 @@
 """
-Kaleidoswap SDK Error Classes
+RLN SDK Error Classes
 
 Structured exception hierarchy for proper error handling.
 Errors from HTTP responses are automatically mapped to these classes.
@@ -10,8 +10,8 @@ from __future__ import annotations
 from typing import Any
 
 
-class KaleidoError(Exception):
-    """Base error class for all Kaleidoswap SDK errors."""
+class RlnError(Exception):
+    """Base error class for all RLN SDK errors."""
 
     def __init__(
         self,
@@ -41,7 +41,7 @@ class KaleidoError(Exception):
         return f"{self.__class__.__name__}(code={self.code!r}, message={str(self)!r})"
 
 
-class APIError(KaleidoError):
+class APIError(RlnError):
     """API request failed with an error response."""
 
     def __init__(
@@ -58,14 +58,14 @@ class APIError(KaleidoError):
         )
 
 
-class NetworkError(KaleidoError):
+class NetworkError(RlnError):
     """Network connectivity error."""
 
     def __init__(self, message: str) -> None:
         super().__init__(code="NETWORK_ERROR", message=message)
 
 
-class ValidationError(KaleidoError):
+class ValidationError(RlnError):
     """Request or input validation failed."""
 
     def __init__(self, message: str, status_code: int = 400) -> None:
@@ -76,60 +76,28 @@ class ValidationError(KaleidoError):
         )
 
 
-class TimeoutError(KaleidoError):
+class TimeoutError(RlnError):
     """Request timed out."""
 
     def __init__(self, message: str) -> None:
         super().__init__(code="TIMEOUT_ERROR", message=message)
 
 
-class WebSocketError(KaleidoError):
-    """WebSocket connection or communication error."""
-
-    def __init__(self, message: str) -> None:
-        super().__init__(code="WEBSOCKET_ERROR", message=message)
-
-
-class NotFoundError(KaleidoError):
+class NotFoundError(RlnError):
     """Resource not found (404)."""
 
     def __init__(self, message: str) -> None:
         super().__init__(code="NOT_FOUND", message=message, status_code=404)
 
 
-class ConfigError(KaleidoError):
+class ConfigError(RlnError):
     """Configuration error."""
 
     def __init__(self, message: str) -> None:
         super().__init__(code="CONFIG_ERROR", message=message)
 
 
-class SwapError(KaleidoError):
-    """Swap operation failed."""
-
-    def __init__(self, message: str, swap_id: str | None = None) -> None:
-        super().__init__(code="SWAP_ERROR", message=message, details=swap_id)
-        self.swap_id = swap_id
-
-
-class NodeNotConfiguredError(KaleidoError):
-    """RGB Node not configured but required for operation."""
-
-    def __init__(self) -> None:
-        super().__init__(
-            code="NODE_NOT_CONFIGURED",
-            message="RGB Node not configured. This operation requires a connected RGB Lightning Node.",
-        )
-
-
-class QuoteExpiredError(KaleidoError):
-    """Quote has expired."""
-
-    def __init__(self) -> None:
-        super().__init__(code="QUOTE_EXPIRED", message="Quote has expired")
-
-
-class InsufficientBalanceError(KaleidoError):
+class InsufficientBalanceError(RlnError):
     """Insufficient balance for operation."""
 
     def __init__(
@@ -148,7 +116,7 @@ class InsufficientBalanceError(KaleidoError):
         self.asset = asset
 
 
-class RateLimitError(KaleidoError):
+class RateLimitError(RlnError):
     """Rate limit exceeded (429)."""
 
     def __init__(
@@ -203,7 +171,7 @@ def map_http_error(
     status: int,
     status_text: str,
     data: dict[str, Any] | str | None = None,
-) -> KaleidoError:
+) -> RlnError:
     """
     Map HTTP errors to typed SDK errors.
 
@@ -216,12 +184,12 @@ def map_http_error(
         data: Response body (JSON dict or string)
 
     Returns:
-        Appropriate KaleidoError subclass with message from server when possible
+        Appropriate RlnError subclass with message from server when possible
     """
     message = _extract_message_from_body(data, status_text)
 
     # Map HTTP status codes to specific error types
-    err: KaleidoError
+    err: RlnError
     if status in (400, 422):
         err = ValidationError(message, status_code=status)
     elif status == 404:

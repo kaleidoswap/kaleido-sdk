@@ -11,7 +11,7 @@
  * `useWebSocketImplementation`.
  *
  * @example
- * import { NWCClient } from 'kaleido-sdk/nwc';
+ * import { NWCClient } from '@kaleidoswap/rln-sdk/nwc';
  * const nwc = new NWCClient('nostr+walletconnect://<pubkey>?relay=wss://...&secret=...');
  * const { balance } = await nwc.getBalance();
  * await nwc.payInvoice({ invoice: 'lnbc...' });

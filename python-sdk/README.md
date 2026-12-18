@@ -1,52 +1,93 @@
-# Kaleidoswap Python SDK
+# RLN SDK for Python
 
-[![pypi package](https://img.shields.io/pypi/v/kaleido-sdk?label=pypi%20package)](https://pypi.org/project/kaleido-sdk/)
+[![pypi package](https://img.shields.io/pypi/v/rln-sdk?label=pypi%20package)](https://pypi.org/project/rln-sdk/)
 
-Python SDK for trading RGB assets on the Lightning Network via the Kaleidoswap protocol.
+Typed async Python client for the [RGB Lightning Node](https://github.com/kaleidoswap/rgb-lightning-node) API: wallet, BTC and RGB assets on-chain, Lightning channels and payments, swaps. Request and response models are generated from the node's OpenAPI spec.
 
 ## Installation
 
 ```bash
-pip install kaleido-sdk
+pip install rln-sdk
 ```
 
-## Quick Start
+Requires Python 3.11+.
 
-The SDK exposes two sub-clients depending on what you need:
-
-| Sub-client | Config key | What it does |
-|---|---|---|
-| `client.maker` | `base_url` | Kaleidoswap market API — assets, quotes, swap orders, LSP |
-| `client.rln` | `node_url` | Your RGB Lightning Node — wallet, channels, payments, RGB assets |
+## Quick start
 
 ```python
-from kaleido_sdk import KaleidoClient
+import asyncio
+from rln_sdk import RlnClient
 
-# Zero-config — defaults to signet
-client = KaleidoClient.create()
-assets = await client.maker.list_assets()
+async def main():
+    async with RlnClient.create("http://localhost:3001") as node:
+        info = await node.get_node_info()
+        print(info.pubkey, info.num_channels)
 
-# Maker API only (signet; pass your own maker endpoint for mainnet)
-client = KaleidoClient.create(base_url="https://api.signet.kaleidoswap.com")
-assets = await client.maker.list_assets()
+        balance = await node.get_btc_balance(skip_sync=True)
+        print(balance.vanilla.spendable, balance.colored.spendable)
 
-# Node only (base_url still defaults to signet)
-client = KaleidoClient.create(node_url="http://localhost:3001")
-info = await client.rln.get_node_info()
-
-# Both together
-client = KaleidoClient.create(
-    base_url="https://api.signet.kaleidoswap.com",
-    node_url="http://localhost:3001",
-)
-pairs    = await client.maker.list_pairs()
-channels = await client.rln.list_channels()
+asyncio.run(main())
 ```
 
-## Documentation
+`RlnClient.create()` options:
 
-Full usage guide, API reference, and examples at **https://docs.kaleidoswap.com/sdk/introduction**
+| Option | Default | |
+|---|---|---|
+| `node_url` | required | Node API URL |
+| `api_key` | `None` | Bearer token, for nodes started with authentication |
+| `timeout` | `30` | Request timeout in seconds |
+| `max_retries` | `0` | Retries on timeouts, network errors and 5xx. Node calls are not idempotent (a retried payment can pay twice): only enable for reads |
+| `log_level` | `logging.WARNING` | Level of the `rln_sdk` loggers |
 
-## License
+## Models
 
-MIT
+Every request and response model is importable from the package root:
+
+```python
+from rln_sdk import AssetSchema, OpenChannelRequest, SendPaymentRequest
+```
+
+## Errors
+
+All errors derive from `RlnError` and carry `code`, `status_code` and the raw `response_body`:
+
+```python
+from rln_sdk import NotFoundError, RlnError, ValidationError
+
+try:
+    await node.get_payment(...)
+except NotFoundError:
+    ...
+except RlnError as e:
+    print(e.code, e.status_code, e)
+```
+
+## Amounts
+
+```python
+from rln_sdk import parse_raw_amount, to_display_amount
+
+parse_raw_amount("1.5", precision=8)   # 150000000
+to_display_amount(150000000, precision=8)  # 1.5
+```
+
+## Logging
+
+The SDK never configures handlers. Use the standard `logging` module:
+
+```python
+import logging
+logging.basicConfig(level=logging.DEBUG)
+node = RlnClient.create("http://localhost:3001", log_level=logging.DEBUG)
+```
+
+Loggers: `rln_sdk` (root), `rln_sdk.http`, `rln_sdk.rln`.
+
+## Development
+
+```bash
+uv sync --extra dev
+uv run pytest tests/ -m "not integration"
+```
+
+Live tests against a node: `RLN_NODE_URL=http://localhost:3001 uv run pytest tests/integration`.

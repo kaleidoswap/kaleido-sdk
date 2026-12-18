@@ -4,14 +4,13 @@ Error Handling Tests
 Tests error mapping and custom error classes, matching TypeScript SDK coverage.
 """
 
-from kaleido_sdk.errors import (
+from rln_sdk.errors import (
     APIError,
     ConfigError,
-    KaleidoError,
     NetworkError,
     NotFoundError,
     RateLimitError,
-    SwapError,
+    RlnError,
     TimeoutError,
     ValidationError,
     map_http_error,
@@ -21,27 +20,27 @@ from kaleido_sdk.errors import (
 class TestErrorClasses:
     """Test error class hierarchy and properties."""
 
-    def test_kaleido_error_is_base_class(self) -> None:
-        """KaleidoError should extend Exception."""
-        error = KaleidoError("TEST_ERROR", "Test message")
+    def test_rln_error_is_base_class(self) -> None:
+        """RlnError should extend Exception."""
+        error = RlnError("TEST_ERROR", "Test message")
         assert isinstance(error, Exception)
-        assert isinstance(error, KaleidoError)
+        assert isinstance(error, RlnError)
         assert error.code == "TEST_ERROR"
         assert str(error) == "Test message"
         assert str(error) == "Test message"
 
-    def test_api_error_extends_kaleido_error(self) -> None:
-        """APIError should extend KaleidoError."""
+    def test_api_error_extends_rln_error(self) -> None:
+        """APIError should extend RlnError."""
         error = APIError("API Error", 400)
-        assert isinstance(error, KaleidoError)
+        assert isinstance(error, RlnError)
         assert isinstance(error, APIError)
         assert error.status_code == 400
         assert error.code == "API_ERROR"
 
-    def test_network_error_extends_kaleido_error(self) -> None:
-        """NetworkError should extend KaleidoError."""
+    def test_network_error_extends_rln_error(self) -> None:
+        """NetworkError should extend RlnError."""
         error = NetworkError("Connection failed")
-        assert isinstance(error, KaleidoError)
+        assert isinstance(error, RlnError)
         assert isinstance(error, NetworkError)
         assert error.code == "NETWORK_ERROR"
 
@@ -71,12 +70,6 @@ class TestErrorClasses:
         """ConfigError should have correct code."""
         error = ConfigError("Missing base URL")
         assert error.code == "CONFIG_ERROR"
-
-    def test_swap_error_includes_swap_id(self) -> None:
-        """SwapError should include swap ID."""
-        error = SwapError("Swap failed", swap_id="swap-123")
-        assert error.swap_id == "swap-123"
-        assert error.code == "SWAP_ERROR"
 
 
 class TestRetryableErrors:

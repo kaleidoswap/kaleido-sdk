@@ -1,28 +1,24 @@
 /**
- * Kaleidoswap SDK - TypeScript/JavaScript
+ * RGB Lightning Node SDK - TypeScript/JavaScript
  *
- * Pure TypeScript SDK for interacting with the Kaleidoswap protocol.
- * Trade RGB assets on Lightning Network with ease.
+ * Typed client for the rgb-lightning-node HTTP API.
  *
  * @example
  * ```typescript
- * import { KaleidoClient } from 'kaleido-sdk';
- * import type { PairQuoteResponse, AssetResponseModel } from 'kaleido-sdk';
+ * import { RlnClient } from '@kaleidoswap/rln-sdk';
+ * import type { NodeInfoResponse } from '@kaleidoswap/rln-sdk';
  *
- * const client = KaleidoClient.create({
- *   baseUrl: 'https://api.signet.kaleidoswap.com',
- * });
- *
- * const assets = await client.maker.listAssets();
- * const quote = await client.maker.getQuote({ ... });
+ * const node = RlnClient.create({ nodeUrl: 'http://localhost:3001' });
+ * const info: NodeInfoResponse = await node.getNodeInfo();
  * ```
  */
 
-export { KaleidoClient } from './client.js';
-export { MakerClient } from './maker-client.js';
+export { RlnClient } from './rln-client.js';
+export type { RlnNodeClient } from './rln-client.js';
 export { HttpClient } from './http-client.js';
-export { WSClient } from './ws-client.js';
-export { getVersion, getSdkName } from './client.js';
+export type { HttpClientConfig } from './http-client.js';
+export type { RlnConfig } from './types/config.js';
+export * from './node-types-ext.js';
 
 export {
     LogLevel,
@@ -41,41 +37,21 @@ export type {
     WritableStream,
     LogState,
 } from './logging.js';
-export {
-    parseRawAmount,
-    toDisplayAmount,
-    PrecisionHandler,
-    createPrecisionHandler,
-    AssetPairMapper,
-    createAssetPairMapper,
-} from './utils/index.js';
-export type {
-    MappedAsset,
-    ValidationResult,
-    OrderSizeLimits,
-    AssetPairMappedAsset,
-} from './utils/index.js';
+
+export { parseRawAmount, toDisplayAmount } from './utils/index.js';
 
 export {
-    KaleidoError,
+    RlnError,
     APIError,
     NetworkError,
     ValidationError,
     TimeoutError,
-    WebSocketError,
     NotFoundError,
     ConfigError,
-    SwapError,
-    NodeNotConfiguredError,
-    QuoteExpiredError,
-    InsufficientBalanceError,
     RateLimitError,
     mapHttpError,
     assertResponse,
 } from './errors.js';
 
-export type { KaleidoConfig } from './types/config.js';
-export * from './api-types-ext.js';
-export type { paths } from './generated/api-types.js';
-export type { paths as ApiPaths } from './generated/api-types.js';
-export type * from './types/ws.js';
+/** Version of this SDK package. */
+export const SDK_VERSION = '0.1.0';

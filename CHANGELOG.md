@@ -1,11 +1,33 @@
 # Changelog
 
-All notable changes to the Kaleidoswap SDK will be documented in this file.
+All notable changes to the RLN SDK are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
+
+## [0.1.0]
+
+First release as `@kaleidoswap/rln-sdk` (npm) and `rln-sdk` (PyPI), targeting RGB Lightning Node **v0.11.0**.
+Until 0.1.23 this project was published as `kaleido-sdk`; its history is below.
+
+### Changed
+
+- RLN only: the entry point is `RlnClient.create({ nodeUrl })` (TypeScript) / `RlnClient.create(node_url=...)` (Python). The KaleidoSwap maker client, WebSocket client, maker types and order-size helpers are removed: use `kaleidoswap` (swap-sdk) for swaps.
+- The base error class is `RlnError`; maker-only errors are removed.
+- Types regenerated from the RLN v0.11.0 spec: `AssetBFA`, `RejectListInfo*`, `EvmChain`, `BitcoindAuth*`, optional `ticker` on IFA assets, no `Transfer.change_utxo`.
+- `refreshTransfers` / `refresh_transfers` return the node's `RefreshResponse`.
+- Python: no automatic retries by default (`max_retries=0`): node calls are not idempotent.
+- The release spec is downloaded from an RLN tag (`RLN_REF`), not from master.
+
+### Added
+
+- `link`, `getConsignment`, `provideOutOfBandConsignment`, `provideOutOfBandAck` (and the Python equivalents).
+
+### Fixed
+
+- Python: `list_assets` dropped the `bfa` assets of the response.
 
 ## [0.1.23] - 2026-10-07
 

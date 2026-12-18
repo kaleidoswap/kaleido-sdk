@@ -5,7 +5,7 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, RootModel
 
 
 class AddressResponse(BaseModel):
@@ -50,6 +50,7 @@ class AssetSchema(StrEnum):
     UDA = "Uda"
     CFA = "Cfa"
     IFA = "Ifa"
+    BFA = "Bfa"
 
 
 class AssignmentAny(BaseModel):
@@ -66,6 +67,14 @@ class AssignmentInflationRight(BaseModel):
     value: Annotated[int, Field(examples=[200])]
 
 
+class AssignmentLinkRight(BaseModel):
+    type: Literal["LinkRight"]
+
+
+class AssignmentMintRight(BaseModel):
+    type: Literal["MintRight"]
+
+
 class AssignmentNonFungible(BaseModel):
     type: Literal["NonFungible"]
 
@@ -73,6 +82,16 @@ class AssignmentNonFungible(BaseModel):
 class BackupRequest(BaseModel):
     backup_path: Annotated[str, Field(examples=["/path/where/to/save/the/backup/file"])]
     password: Annotated[str, Field(examples=["nodepassword"])]
+
+
+class Value(BaseModel):
+    username: Annotated[str, Field(examples=["user"])]
+    password: Annotated[str, Field(examples=["password"])]
+
+
+class BitcoindAuthUserPass(BaseModel):
+    type: Literal["UserPass"]
+    value: Value
 
 
 class BitcoinNetwork(StrEnum):
@@ -113,10 +132,6 @@ class ChannelStatus(StrEnum):
     OPENING = "Opening"
     OPENED = "Opened"
     CLOSING = "Closing"
-
-
-class CheckIndexerUrlRequest(BaseModel):
-    indexer_url: Annotated[str, Field(examples=["127.0.0.1:50001"])]
 
 
 class CheckProxyEndpointRequest(BaseModel):
@@ -241,6 +256,12 @@ class EmptyResponse(BaseModel):
     pass
 
 
+class Encryption(StrEnum):
+    REQUIRED = "Required"
+    UNSUPPORTED = "Unsupported"
+    OPTIONAL = "Optional"
+
+
 class EstimateFeeRequest(BaseModel):
     blocks: Annotated[int, Field(examples=[7])]
 
@@ -314,8 +335,49 @@ class HTLCStatus(StrEnum):
 
 
 class IndexerProtocol(StrEnum):
+    BITCOIND = "Bitcoind"
     ELECTRUM = "Electrum"
     ESPLORA = "Esplora"
+
+
+class EvmChain(BaseModel):
+    rpc_url: Annotated[
+        str,
+        Field(
+            description="URL of a trusted EVM JSON-RPC endpoint connected to the chain, used to confirm mints of bridged (BFA) assets",
+            examples=["https://evm.example.com"],
+        ),
+    ]
+    min_mint_lock_blocks: Annotated[
+        int,
+        Field(
+            description="Minimum number of blocks, after the latest one, the block a mint commits to has to be when minting",
+            examples=[20],
+        ),
+    ]
+    max_mint_lock_blocks: Annotated[
+        int,
+        Field(
+            description="Maximum number of blocks, after the latest one, the block a mint commits to can be (received mints committing further are refused)",
+            examples=[100],
+        ),
+    ]
+
+
+class EvmContractInfo(BaseModel):
+    chain_id: Annotated[
+        int,
+        Field(
+            description="EIP-155 chain ID of the chain the contract is deployed on", examples=[1]
+        ),
+    ]
+    address: Annotated[
+        str,
+        Field(
+            description="Address of the contract, hex-encoded with the 0x prefix",
+            examples=["0x5fbdb2315678afecb367f032d93f642f64180aa3"],
+        ),
+    ]
 
 
 class InflateRequest(BaseModel):
@@ -392,12 +454,33 @@ class IssueAssetCFARequest(BaseModel):
 class IssueAssetIFARequest(BaseModel):
     amounts: Annotated[list[int], Field(examples=[[1000, 600]], min_length=1)]
     inflation_amounts: Annotated[list[int], Field(examples=[[100, 50]])]
-    ticker: Annotated[str, Field(examples=["USDT"])]
+    ticker: Annotated[str | None, Field(examples=["USDT"])] = None
     name: Annotated[str, Field(examples=["Tether"])]
     precision: Annotated[int, Field(examples=[0])]
     reject_list_url: Annotated[
         str | None, Field(examples=["https://some.domain/someasset/rejectlist"])
     ] = None
+    link_right: Annotated[
+        bool,
+        Field(
+            description="Whether to issue the contract with its link right (on a separate UTXO), which can be spent once to link the contract to another one",
+            examples=[False],
+        ),
+    ] = False
+    linked_from_contract: Annotated[
+        str | None,
+        Field(
+            description="ID of the contract that is linked from, which needs to be known to the node, to check its schema supports links and it is unlinked, unless skip_contract_checks is true",
+            examples=[None],
+        ),
+    ] = None
+    skip_contract_checks: Annotated[
+        bool,
+        Field(
+            description="Whether to skip the checks on linked_from_contract, e.g. to link from a contract the node doesn't know",
+            examples=[False],
+        ),
+    ] = False
 
 
 class IssueAssetNIARequest(BaseModel):
@@ -466,6 +549,30 @@ class Config1(BaseModel):
 class LdkChainSyncTransactionSync(BaseModel):
     mode: Literal["TransactionSync"]
     config: Config1
+
+
+class LinkRequest(BaseModel):
+    asset_id: Annotated[
+        str, Field(examples=["rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8"])
+    ]
+    linked_to_contract: Annotated[
+        str, Field(examples=["rgb:qVBLRsmQ-HDxnHan-fWkAw2E-iZyVGBH-Lst_Wr0-ccA8EFw"])
+    ]
+    fee_rate: Annotated[int, Field(examples=[5])]
+    min_confirmations: Annotated[int, Field(examples=[1])]
+    skip_contract_checks: Annotated[
+        bool,
+        Field(
+            description="Whether to skip the checks on linked_to_contract, which otherwise needs to be known to the node and to have been issued linked from the contract, e.g. to link to a contract the node doesn't know",
+            examples=[False],
+        ),
+    ] = False
+
+
+class LinkResponse(BaseModel):
+    txid: Annotated[
+        str, Field(examples=["7c2c95b9c2aa0a7d140495b664de7973b76561de833f0dd84def3efa08941664"])
+    ]
 
 
 class ListAssetsRequest(BaseModel):
@@ -734,6 +841,24 @@ class RefreshTransferStatus(StrEnum):
     WAITING_CONFIRMATIONS = "WaitingConfirmations"
 
 
+class RejectListInfoEvm(BaseModel):
+    """
+    A reject list kept by a contract deployed on an EVM-compatible chain
+    """
+
+    type: Literal["Evm"]
+    value: EvmContractInfo
+
+
+class RejectListInfoUrl(BaseModel):
+    """
+    A reject list served at a URL
+    """
+
+    type: Literal["Url"]
+    value: Annotated[str, Field(examples=["https://some.domain/someasset/rejectlist"])]
+
+
 class RestoreRequest(BaseModel):
     backup_path: Annotated[str, Field(examples=["/path/to/the/backup/file"])]
     password: Annotated[str, Field(examples=["nodepassword"])]
@@ -936,6 +1061,8 @@ class TransferKind(StrEnum):
     SEND = "Send"
     INFLATION = "Inflation"
     BURN = "Burn"
+    LINK = "Link"
+    MINT = "Mint"
 
 
 class TransferStatus(StrEnum):
@@ -977,26 +1104,6 @@ class AssetCFA(BaseModel):
     media: Media | None = None
 
 
-class AssetIFA(BaseModel):
-    asset_id: Annotated[
-        str, Field(examples=["rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8"])
-    ]
-    ticker: Annotated[str, Field(examples=["USDT"])]
-    name: Annotated[str, Field(examples=["Tether"])]
-    details: Annotated[str | None, Field(examples=["asset details"])] = None
-    precision: Annotated[int, Field(examples=[0])]
-    initial_supply: Annotated[int, Field(examples=[777])]
-    max_supply: Annotated[int, Field(examples=[999])]
-    known_circulating_supply: Annotated[int, Field(examples=[888])]
-    timestamp: Annotated[int, Field(examples=[1691160565])]
-    added_at: Annotated[int, Field(examples=[1691161979])]
-    balance: AssetBalanceResponse
-    media: Media | None = None
-    reject_list_url: Annotated[
-        str | None, Field(examples=["https://some.domain/someasset/rejectlist"])
-    ] = None
-
-
 class AssetMetadataResponse(BaseModel):
     asset_schema: AssetSchema
     initial_supply: Annotated[int, Field(examples=[777])]
@@ -1008,6 +1115,17 @@ class AssetMetadataResponse(BaseModel):
     ticker: Annotated[str | None, Field(examples=["USDT"])] = None
     details: Annotated[str | None, Field(examples=["asset details"])] = None
     token: Token | None = None
+    linked_from_contract: Annotated[
+        str | None,
+        Field(description="ID of the contract that is linked from, if any", examples=[None]),
+    ] = None
+    linked_to_contract: Annotated[
+        str | None,
+        Field(
+            description="ID of the contract that has been linked to, if linked by this node: a link assigns nothing, so no consignment received later carries it",
+            examples=[None],
+        ),
+    ] = None
 
 
 class AssetNIA(BaseModel):
@@ -1037,6 +1155,16 @@ class AssetUDA(BaseModel):
     added_at: Annotated[int, Field(examples=[1691161979])]
     balance: AssetBalanceResponse
     token: TokenLight | None = None
+
+
+class BitcoindAuth(RootModel[BitcoindAuthUserPass]):
+    root: Annotated[
+        BitcoindAuthUserPass,
+        Field(
+            description="Credentials for the RPC of the bitcoind node used as indexer. Only username and password are supported, not the cookie file.\n",
+            discriminator="type",
+        ),
+    ]
 
 
 class Channel(BaseModel):
@@ -1069,6 +1197,11 @@ class Channel(BaseModel):
     asset_remote_amount: Annotated[int | None, Field(examples=[0])] = None
 
 
+class CheckIndexerUrlRequest(BaseModel):
+    indexer_url: Annotated[str, Field(examples=["127.0.0.1:50001"])]
+    bitcoind_auth: Annotated[BitcoindAuth | None, Field(examples=[None])] = None
+
+
 class CheckIndexerUrlResponse(BaseModel):
     indexer_protocol: IndexerProtocol
 
@@ -1083,12 +1216,22 @@ class DecodeRGBInvoiceResponse(BaseModel):
         str | None, Field(examples=["rgb:icfqnK9y-wObZKTu-XJcDL98-sKbE5Mh-OuDJhiI-brRJrzE"])
     ] = None
     assignment: Annotated[
-        AssignmentFungible | AssignmentNonFungible | AssignmentInflationRight | AssignmentAny,
+        AssignmentFungible
+        | AssignmentNonFungible
+        | AssignmentInflationRight
+        | AssignmentLinkRight
+        | AssignmentMintRight
+        | AssignmentAny,
         Field(discriminator="type"),
     ]
     network: BitcoinNetwork
     expiration_timestamp: Annotated[int | None, Field(examples=[1698325849])] = None
     transport_endpoints: list[str]
+    public_key: Annotated[
+        str | None,
+        Field(examples=["a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"]),
+    ] = None
+    encryption: Encryption
     unknown_query_params: Annotated[dict[str, str], Field(examples=[{}])]
 
 
@@ -1100,23 +1243,12 @@ class IssueAssetCFAResponse(BaseModel):
     asset: AssetCFA
 
 
-class IssueAssetIFAResponse(BaseModel):
-    asset: AssetIFA
-
-
 class IssueAssetNIAResponse(BaseModel):
     asset: AssetNIA
 
 
 class IssueAssetUDAResponse(BaseModel):
     asset: AssetUDA
-
-
-class ListAssetsResponse(BaseModel):
-    nia: list[AssetNIA] | None
-    uda: list[AssetUDA] | None
-    cfa: list[AssetCFA] | None
-    ifa: list[AssetIFA] | None
 
 
 class ListChannelsResponse(BaseModel):
@@ -1147,10 +1279,21 @@ class Recipient(BaseModel):
     ]
     witness_data: WitnessData | None = None
     assignment: Annotated[
-        AssignmentFungible | AssignmentNonFungible | AssignmentInflationRight | AssignmentAny,
+        AssignmentFungible
+        | AssignmentNonFungible
+        | AssignmentInflationRight
+        | AssignmentLinkRight
+        | AssignmentMintRight
+        | AssignmentAny,
         Field(discriminator="type"),
     ]
     transport_endpoints: list[str]
+    public_key: Annotated[
+        str | None,
+        Field(examples=["a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90"]),
+    ] = None
+    encryption: Encryption
+    expiration_timestamp: Annotated[int | None, Field(examples=[1691160565])] = None
 
 
 class RefreshedTransfer(BaseModel):
@@ -1180,7 +1323,12 @@ class RgbAllocation(BaseModel):
         str | None, Field(examples=["rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8"])
     ] = None
     assignment: Annotated[
-        AssignmentFungible | AssignmentNonFungible | AssignmentInflationRight | AssignmentAny,
+        AssignmentFungible
+        | AssignmentNonFungible
+        | AssignmentInflationRight
+        | AssignmentLinkRight
+        | AssignmentMintRight
+        | AssignmentAny,
         Field(discriminator="type"),
     ]
     settled: Annotated[bool, Field(examples=[False])]
@@ -1195,6 +1343,8 @@ class RgbInvoiceRequest(BaseModel):
         AssignmentFungible
         | AssignmentNonFungible
         | AssignmentInflationRight
+        | AssignmentLinkRight
+        | AssignmentMintRight
         | AssignmentAny
         | None,
         Field(examples=[None]),
@@ -1202,6 +1352,13 @@ class RgbInvoiceRequest(BaseModel):
     expiration_timestamp: Annotated[int, Field(examples=[1695811760])]
     witness: Annotated[bool, Field(examples=[False])]
     transport_endpoints: Annotated[list[str], Field(examples=[["rpc://127.0.0.1:3000/json-rpc"]])]
+    encryption: Annotated[
+        Encryption | None,
+        Field(
+            description="Whether the consignment and media sent through the proxy must, may or must not be encrypted for this node, defaulting to Required if null",
+            examples=[None],
+        ),
+    ] = None
 
 
 class SendRgbRequest(BaseModel):
@@ -1209,6 +1366,9 @@ class SendRgbRequest(BaseModel):
     fee_rate: Annotated[int, Field(examples=[5])]
     min_confirmations: Annotated[int, Field(examples=[1])]
     expiration_timestamp: Annotated[int, Field(examples=[1695811760])]
+    sender_transport_endpoint: Annotated[
+        str | None, Field(examples=["rpc://127.0.0.1:3000/json-rpc"])
+    ] = None
     recipient_map: Annotated[
         dict[str, list[Recipient]],
         Field(
@@ -1219,11 +1379,15 @@ class SendRgbRequest(BaseModel):
                             "recipient_id": "utxob:2FjRqgQ-eEWCVHY5-zmpFtYzT-gGm3MdR-sTnxNcS-7RtUbY9-4NYuuh",
                             "assignment": {"type": "Fungible", "value": 400},
                             "transport_endpoints": ["rpc://127.0.0.1:3000/json-rpc"],
+                            "public_key": "a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                            "encryption": "Required",
                         },
                         {
                             "recipient_id": "utxob:3GkRrhR-fFXDLIZ6-0anqGuzU-hHn4NeS-tUoyOdT-8SuVcZ0-5OZvvi",
                             "assignment": {"type": "Fungible", "value": 200},
                             "transport_endpoints": ["rpc://127.0.0.1:3000/json-rpc"],
+                            "public_key": "a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                            "encryption": "Required",
                         },
                     ],
                     "rgb:d8qDVS5X-ICVG2uM-CPr3yO4-lfBhgjt-7FN1EPE-ApY1LcM": [
@@ -1231,6 +1395,8 @@ class SendRgbRequest(BaseModel):
                             "recipient_id": "utxob:4HlSsiS-gGYEMKA7-1borHvaV-iIo5OfT-uVpzPeU-9TvWdA1-6PAwwj",
                             "assignment": {"type": "Fungible", "value": 100},
                             "transport_endpoints": ["rpc://127.0.0.1:3000/json-rpc"],
+                            "public_key": "a3f1c2d4e5b60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90",
+                            "encryption": "Required",
                         }
                     ],
                 }
@@ -1292,6 +1458,15 @@ class UnlockRequest(BaseModel):
         LdkChainSyncBlockSync | LdkChainSyncTransactionSync, Field(discriminator="mode")
     ]
     indexer_url: Annotated[str, Field(examples=["127.0.0.1:50001"])]
+    bitcoind_auth: Annotated[BitcoindAuth | None, Field(examples=[None])] = None
+    evm_chains: Annotated[
+        dict[str, EvmChain],
+        Field(
+            description="EVM chains used to confirm mints of bridged (BFA) assets, by EIP-155 chain ID. Each endpoint is checked when unlocking. Ignored on mainnet, where bridged assets aren't supported.",
+            examples=[{}],
+            validate_default=True,
+        ),
+    ] = {}
     announce_addresses: list[str]
     announce_alias: Annotated[str | None, Field(examples=["nodeAlias"])] = None
 
@@ -1302,8 +1477,60 @@ class Unspent(BaseModel):
     pending_blinded: Annotated[int, Field(examples=[0])]
 
 
+class AssetBFA(BaseModel):
+    asset_id: Annotated[
+        str, Field(examples=["rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8"])
+    ]
+    ticker: Annotated[str | None, Field(examples=["USDT"])] = None
+    name: Annotated[str, Field(examples=["Tether"])]
+    details: Annotated[str | None, Field(examples=["asset details"])] = None
+    precision: Annotated[int, Field(examples=[0])]
+    known_circulating_supply: Annotated[int, Field(examples=[888])]
+    timestamp: Annotated[int, Field(examples=[1691160565])]
+    added_at: Annotated[int, Field(examples=[1691161979])]
+    balance: AssetBalanceResponse
+    media: Media | None = None
+    reject_list: Annotated[
+        RejectListInfoUrl | RejectListInfoEvm | None,
+        Field(description="Where the reject list the asset commits to is published, if any"),
+    ] = None
+
+
+class AssetIFA(BaseModel):
+    asset_id: Annotated[
+        str, Field(examples=["rgb:CJkb4YZw-jRiz2sk-~PARPio-wtVYI1c-XAEYCqO-wTfvRZ8"])
+    ]
+    ticker: Annotated[str | None, Field(examples=["USDT"])] = None
+    name: Annotated[str, Field(examples=["Tether"])]
+    details: Annotated[str | None, Field(examples=["asset details"])] = None
+    precision: Annotated[int, Field(examples=[0])]
+    initial_supply: Annotated[int, Field(examples=[777])]
+    max_supply: Annotated[int, Field(examples=[999])]
+    known_circulating_supply: Annotated[int, Field(examples=[888])]
+    timestamp: Annotated[int, Field(examples=[1691160565])]
+    added_at: Annotated[int, Field(examples=[1691161979])]
+    balance: AssetBalanceResponse
+    media: Media | None = None
+    reject_list: Annotated[
+        RejectListInfoUrl | RejectListInfoEvm | None,
+        Field(description="Where the reject list the asset commits to is published, if any"),
+    ] = None
+
+
 class GetSwapResponse(BaseModel):
     swap: Swap
+
+
+class IssueAssetIFAResponse(BaseModel):
+    asset: AssetIFA
+
+
+class ListAssetsResponse(BaseModel):
+    nia: list[AssetNIA] | None
+    uda: list[AssetUDA] | None
+    cfa: list[AssetCFA] | None
+    ifa: list[AssetIFA] | None
+    bfa: list[AssetBFA] | None
 
 
 class ListSwapsResponse(BaseModel):
@@ -1329,11 +1556,22 @@ class Transfer(BaseModel):
     updated_at: Annotated[int, Field(examples=[1691162674])]
     status: TransferStatus
     requested_assignment: (
-        AssignmentFungible | AssignmentNonFungible | AssignmentInflationRight | AssignmentAny | None
+        AssignmentFungible
+        | AssignmentNonFungible
+        | AssignmentInflationRight
+        | AssignmentLinkRight
+        | AssignmentMintRight
+        | AssignmentAny
+        | None
     ) = None
     assignments: list[
         Annotated[
-            AssignmentFungible | AssignmentNonFungible | AssignmentInflationRight | AssignmentAny,
+            AssignmentFungible
+            | AssignmentNonFungible
+            | AssignmentInflationRight
+            | AssignmentLinkRight
+            | AssignmentMintRight
+            | AssignmentAny,
             Field(discriminator="type"),
         ]
     ]
@@ -1349,7 +1587,7 @@ class Transfer(BaseModel):
         str | None,
         Field(examples=["efed66f5309396ff43c8a09941c8103d9d5bbffd473ad9f13013ac89fb6b4671:0"]),
     ] = None
-    change_utxo: Annotated[str | None, Field(examples=[None])] = None
+    change_utxos: Annotated[list[str], Field(examples=[[]])]
     expiration_timestamp: Annotated[int | None, Field(examples=[1691171612])] = None
     transport_endpoints: list[TransferTransportEndpoint]
 

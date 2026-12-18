@@ -5,10 +5,10 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SPECS_DIR="$ROOT_DIR/specs"
 OUTPUT_DIR="$ROOT_DIR/typescript-sdk/src/generated"
 
-echo "🔧 Generating TypeScript types from OpenAPI specs..."
+echo "🔧 Generating TypeScript types from the RLN OpenAPI spec..."
 
 # Validate spec files exist
-for spec in "$SPECS_DIR/kaleidoswap.json" "$SPECS_DIR/rgb-lightning-node.yaml"; do
+for spec in "$SPECS_DIR/rgb-lightning-node.yaml"; do
     [ -f "$spec" ] || { echo "❌ Missing spec file: $spec"; exit 1; }
 done
 
@@ -63,12 +63,11 @@ generate_types() {
     echo "     ✔ Written to ${output#$ROOT_DIR/}"
 }
 
-generate_types "$SPECS_DIR/kaleidoswap.json"        "$OUTPUT_DIR/api-types.ts"
 generate_types "$SPECS_DIR/rgb-lightning-node.yaml" "$OUTPUT_DIR/node-types.ts"
 
 # Format the generated files with prettier
 echo "  → Formatting generated files with prettier..."
-"$PRETTIER_BIN" --write "$OUTPUT_DIR/api-types.ts" "$OUTPUT_DIR/node-types.ts"
+"$PRETTIER_BIN" --write "$OUTPUT_DIR/node-types.ts"
 
 echo ""
 echo "✅ TypeScript types generated and formatted successfully."
