@@ -7,10 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.2.0] - 2026-12-18
 
 First release as `@kaleidoswap/rln-sdk` (npm) and `rln-sdk` (PyPI), targeting RGB Lightning Node **v0.11.0**.
-Until 0.1.23 this project was published as `kaleido-sdk`; its history is below.
+Until 0.1.23 this project was published as `kaleido-sdk`; its history is below. The first release is 0.2.0 because the old history already has a 0.1.0.
 
 ### Changed
 
