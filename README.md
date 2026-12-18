@@ -7,11 +7,11 @@ Typed Python and TypeScript clients for the [RGB Lightning Node](https://github.
 | TypeScript | [`@kaleidoswap/rln-sdk`](https://www.npmjs.com/package/@kaleidoswap/rln-sdk) | `@kaleidoswap/rln-sdk` |
 | Python     | [`rln-sdk`](https://pypi.org/project/rln-sdk/)                              | `rln_sdk`              |
 
-The SDK version tracks the node API it is generated from: 0.1.x targets RLN **v0.11.0**.
+The SDK version tracks the node API it is generated from: 0.2.x targets RLN **v0.11.0**.
 
 > Coming from `kaleido-sdk`? Its node client lives on here under a new name. The KaleidoSwap
-> maker client is not part of this SDK: use [`kaleidoswap`](https://www.npmjs.com/package/kaleidoswap)
-> (swap-sdk) for swaps.
+> maker client is not part of this SDK: for the maker's v1 RFQ swaps over RGB Lightning, keep
+> `kaleido-sdk` 0.1.23 alongside it.
 
 ## Quick Start
 
