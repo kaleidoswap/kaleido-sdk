@@ -3,7 +3,7 @@
 [![npm package](https://img.shields.io/npm/v/@kaleidoswap/rln-sdk?label=npm%20package)](https://www.npmjs.com/package/@kaleidoswap/rln-sdk)
 
 Typed client for the [RGB Lightning Node](https://github.com/kaleidoswap/rgb-lightning-node) HTTP API.
-0.1.x targets RLN v0.11.0.
+0.2.x targets RLN v0.11.0.
 
 ## Install
 

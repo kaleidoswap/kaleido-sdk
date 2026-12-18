@@ -208,7 +208,7 @@ from .models import (
 )
 from .types import RlnConfig
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 __sdk_name__ = "rln-sdk"
 
 

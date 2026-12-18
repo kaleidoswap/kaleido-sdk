@@ -7,14 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.1.0]
+## [0.2.0] - 2026-12-18
 
 First release as `@kaleidoswap/rln-sdk` (npm) and `rln-sdk` (PyPI), targeting RGB Lightning Node **v0.11.0**.
-Until 0.1.23 this project was published as `kaleido-sdk`; its history is below.
+Until 0.1.23 this project was published as `kaleido-sdk`; its history is below. The first release is 0.2.0 because the old history already has a 0.1.0.
 
 ### Changed
 
-- RLN only: the entry point is `RlnClient.create({ nodeUrl })` (TypeScript) / `RlnClient.create(node_url=...)` (Python). The KaleidoSwap maker client, WebSocket client, maker types and order-size helpers are removed: use `kaleidoswap` (swap-sdk) for swaps.
+- RLN only: the entry point is `RlnClient.create({ nodeUrl })` (TypeScript) / `RlnClient.create(node_url=...)` (Python). The KaleidoSwap maker client, WebSocket client, maker types and order-size helpers are removed. For the maker's v1 RFQ swaps over RGB Lightning, keep `kaleido-sdk` 0.1.23: `kaleidoswap` (swap-sdk) does not cover them.
 - The base error class is `RlnError`; maker-only errors are removed.
 - Types regenerated from the RLN v0.11.0 spec: `AssetBFA`, `RejectListInfo*`, `EvmChain`, `BitcoindAuth*`, optional `ticker` on IFA assets, no `Transfer.change_utxo`.
 - `refreshTransfers` / `refresh_transfers` return the node's `RefreshResponse`.
