@@ -1,9 +1,11 @@
-import { KaleidoClient } from '../../src/index.js';
-import { LdkChainSyncBlockSyncMode, LdkChainSyncTransactionSyncMode } from '../../src/rln.js';
+import {
+    RlnClient,
+    LdkChainSyncBlockSyncMode,
+    LdkChainSyncTransactionSyncMode,
+} from '../../src/index.js';
 import type { LdkChainSync, ListAssetsResponse, UnlockRequest } from '../../src/node-types-ext.js';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 
-const TEST_API_URL = process.env.TEST_API_URL || 'http://localhost:8000';
 const TEST_NODE_URL = process.env.TEST_NODE_URL || 'http://localhost:3001';
 const TEST_BITCOIND_RPC_USERNAME = process.env.TEST_BITCOIND_RPC_USERNAME || 'user';
 const TEST_BITCOIND_RPC_PASSWORD = process.env.TEST_BITCOIND_RPC_PASSWORD || 'password';
@@ -40,22 +42,15 @@ function buildUnlockRequest(password: string): UnlockRequest {
     };
 }
 
-function allNodeAssets({ nia, cfa, uda, ifa }: ListAssetsResponse) {
-    return [...(nia || []), ...(cfa || []), ...(uda || []), ...(ifa || [])];
+function allNodeAssets({ nia, cfa, uda, ifa, bfa }: ListAssetsResponse) {
+    return [...(nia || []), ...(cfa || []), ...(uda || []), ...(ifa || []), ...(bfa || [])];
 }
 
 describe('RLN Client Integration', () => {
-    let client: KaleidoClient;
+    let client: RlnClient;
 
     beforeAll(async () => {
-        client = KaleidoClient.create({
-            baseUrl: TEST_API_URL,
-            nodeUrl: TEST_NODE_URL,
-        });
-
-        if (!client.hasNode()) {
-            console.warn('RLN tests require a configured node URL');
-        }
+        client = RlnClient.create({ nodeUrl: TEST_NODE_URL });
     });
 
     afterAll(() => {
@@ -65,7 +60,7 @@ describe('RLN Client Integration', () => {
     describe('Node Information & Identity', () => {
         it('should get RGB node info', async () => {
             try {
-                const info = await client.rln.getNodeInfo();
+                const info = await client.getNodeInfo();
 
                 expect(info).toBeDefined();
                 expect(info).toHaveProperty('pubkey');
@@ -78,7 +73,7 @@ describe('RLN Client Integration', () => {
 
         it('should get taker pubkey', async () => {
             try {
-                const pubkey = await client.rln.getTakerPubkey();
+                const pubkey = await client.getTakerPubkey();
 
                 expect(pubkey).toBeDefined();
                 expect(typeof pubkey).toBe('string');
@@ -92,8 +87,8 @@ describe('RLN Client Integration', () => {
 
         it('should return consistent pubkey from both methods', async () => {
             try {
-                const nodeInfo = await client.rln.getNodeInfo();
-                const pubkey = await client.rln.getTakerPubkey();
+                const nodeInfo = await client.getNodeInfo();
+                const pubkey = await client.getTakerPubkey();
 
                 expect(pubkey).toBe(nodeInfo.pubkey);
             } catch (e: unknown) {
@@ -105,7 +100,7 @@ describe('RLN Client Integration', () => {
     describe('Channel Management', () => {
         it('should list channels', async () => {
             try {
-                const channels = (await client.rln.listChannels()).channels || [];
+                const channels = (await client.listChannels()).channels || [];
 
                 expect(Array.isArray(channels)).toBe(true);
 
@@ -121,7 +116,7 @@ describe('RLN Client Integration', () => {
 
         it('should handle empty channel list', async () => {
             try {
-                const channels = (await client.rln.listChannels()).channels || [];
+                const channels = (await client.listChannels()).channels || [];
 
                 expect(Array.isArray(channels)).toBe(true);
                 // Should return empty array, not throw
@@ -142,7 +137,7 @@ describe('RLN Client Integration', () => {
                     asset_id: undefined,
                 };
 
-                const response = await client.rln.openChannel(request);
+                const response = await client.openChannel(request);
 
                 expect(response).toBeDefined();
                 expect(response).toHaveProperty('temporary_channel_id');
@@ -159,7 +154,7 @@ describe('RLN Client Integration', () => {
                     force: false,
                 };
 
-                const response = await client.rln.closeChannel(request);
+                const response = await client.closeChannel(request);
 
                 expect(response).toBeDefined();
             } catch (e: unknown) {
@@ -171,7 +166,7 @@ describe('RLN Client Integration', () => {
     describe('Peer Management', () => {
         it('should list peers', async () => {
             try {
-                const peers = (await client.rln.listPeers()).peers || [];
+                const peers = (await client.listPeers()).peers || [];
 
                 expect(Array.isArray(peers)).toBe(true);
 
@@ -187,7 +182,7 @@ describe('RLN Client Integration', () => {
 
         it('should handle empty peer list', async () => {
             try {
-                const peers = (await client.rln.listPeers()).peers || [];
+                const peers = (await client.listPeers()).peers || [];
 
                 expect(Array.isArray(peers)).toBe(true);
                 // Should return empty array, not throw
@@ -203,7 +198,7 @@ describe('RLN Client Integration', () => {
                     peer_pubkey_and_addr: '02...@127.0.0.1:9735', // Test peer
                 };
 
-                const response = await client.rln.connectPeer(request);
+                const response = await client.connectPeer(request);
 
                 expect(response).toBeDefined();
             } catch (e: unknown) {
@@ -217,7 +212,7 @@ describe('RLN Client Integration', () => {
                     peer_pubkey_and_addr: 'invalid_peer_string',
                 };
 
-                await client.rln.connectPeer(request);
+                await client.connectPeer(request);
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -230,7 +225,7 @@ describe('RLN Client Integration', () => {
     describe('Asset Management', () => {
         it('should list node assets', async () => {
             try {
-                const assets = allNodeAssets(await client.rln.listAssets());
+                const assets = allNodeAssets(await client.listAssets());
 
                 expect(Array.isArray(assets)).toBe(true);
 
@@ -246,7 +241,7 @@ describe('RLN Client Integration', () => {
 
         it('should get BTC balance', async () => {
             try {
-                const balance = await client.rln.getBtcBalance();
+                const balance = await client.getBtcBalance();
 
                 expect(balance).toBeDefined();
                 expect(balance).toHaveProperty('vanilla');
@@ -260,7 +255,7 @@ describe('RLN Client Integration', () => {
         it('should get asset balance for valid asset', async () => {
             try {
                 // First get available assets
-                const assets = allNodeAssets(await client.rln.listAssets());
+                const assets = allNodeAssets(await client.listAssets());
 
                 if (assets.length === 0) {
                     console.warn('No assets available to test getAssetBalance');
@@ -268,7 +263,7 @@ describe('RLN Client Integration', () => {
                 }
 
                 const assetId = assets[0].asset_id;
-                const balance = await client.rln.getAssetBalance({ asset_id: assetId });
+                const balance = await client.getAssetBalance({ asset_id: assetId });
 
                 expect(balance).toBeDefined();
                 // Property checks removed as type definition handles validation
@@ -279,7 +274,7 @@ describe('RLN Client Integration', () => {
 
         it('should fail to get balance for invalid asset', async () => {
             try {
-                await client.rln.getAssetBalance({ asset_id: 'invalid_asset_id_123' });
+                await client.getAssetBalance({ asset_id: 'invalid_asset_id_123' });
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -290,7 +285,7 @@ describe('RLN Client Integration', () => {
 
         it('should sync RGB wallet', async () => {
             try {
-                await client.rln.syncRgbWallet();
+                await client.syncRgbWallet();
                 expect(true).toBe(true);
             } catch (e: unknown) {
                 console.warn('Skipping syncRgbWallet test - node unavailable:', e);
@@ -299,7 +294,7 @@ describe('RLN Client Integration', () => {
 
         it('should attempt sendRgb with recipient map', async () => {
             try {
-                const assets = allNodeAssets(await client.rln.listAssets());
+                const assets = allNodeAssets(await client.listAssets());
 
                 if (assets.length === 0) {
                     console.warn('No RGB assets available to test sendRgb');
@@ -307,14 +302,14 @@ describe('RLN Client Integration', () => {
                 }
 
                 const assetId = assets[0].asset_id;
-                const invoice = await client.rln.createRgbInvoice({ asset_id: assetId });
+                const invoice = await client.createRgbInvoice({ asset_id: assetId });
 
                 if (!invoice?.recipient_id) {
                     console.warn('No recipient_id returned from createRgbInvoice');
                     return;
                 }
 
-                const response = await client.rln.sendRgb({
+                const response = await client.sendRgb({
                     recipient_map: {
                         [assetId]: [{ recipient_id: invoice.recipient_id }],
                     },
@@ -330,7 +325,7 @@ describe('RLN Client Integration', () => {
     describe('Address Management', () => {
         it('should get onchain address', async () => {
             try {
-                const address = await client.rln.getAddress();
+                const address = await client.getAddress();
 
                 expect(address).toBeDefined();
                 expect(address).toHaveProperty('address');
@@ -343,7 +338,7 @@ describe('RLN Client Integration', () => {
 
         it('should return valid Bitcoin address format', async () => {
             try {
-                const address = await client.rln.getAddress();
+                const address = await client.getAddress();
 
                 // Bitcoin addresses start with specific prefixes depending on network
                 // Mainnet: 1, 3, bc1 | Testnet: m, n, 2, tb1 | Regtest: bcrt1
@@ -356,7 +351,7 @@ describe('RLN Client Integration', () => {
     describe('Lightning Operations', () => {
         it('should create lightning invoice without parameters', async () => {
             try {
-                const invoice = await client.rln.createLNInvoice({
+                const invoice = await client.createLNInvoice({
                     amnt_msat: 10000,
                     expiry_sec: 3600,
                 });
@@ -372,7 +367,7 @@ describe('RLN Client Integration', () => {
 
         it('should create lightning invoice with amount', async () => {
             try {
-                const invoice = await client.rln.createLNInvoice({ amnt_msat: 10000 });
+                const invoice = await client.createLNInvoice({ amnt_msat: 10000 });
 
                 expect(invoice).toBeDefined();
                 expect(invoice).toHaveProperty('invoice');
@@ -384,7 +379,7 @@ describe('RLN Client Integration', () => {
 
         it('should create lightning invoice with expiry', async () => {
             try {
-                const invoice = await client.rln.createLNInvoice({
+                const invoice = await client.createLNInvoice({
                     amnt_msat: 10000,
                     expiry_sec: 3600,
                 });
@@ -404,7 +399,7 @@ describe('RLN Client Integration', () => {
                     asset_amount: 1000,
                     asset_id: 'test_asset_id',
                 };
-                const invoice = await client.rln.createLNInvoice(request);
+                const invoice = await client.createLNInvoice(request);
 
                 expect(invoice).toBeDefined();
                 expect(invoice).toHaveProperty('invoice');
@@ -416,7 +411,7 @@ describe('RLN Client Integration', () => {
 
         it('should create witness lightning invoice', async () => {
             try {
-                const invoice = await client.rln.createLNInvoice({
+                const invoice = await client.createLNInvoice({
                     amnt_msat: 10000,
                     witness: true,
                 });
@@ -432,7 +427,7 @@ describe('RLN Client Integration', () => {
 
         it('should create witness invoice with expiry', async () => {
             try {
-                const invoice = await client.rln.createLNInvoice({
+                const invoice = await client.createLNInvoice({
                     amnt_msat: 10000,
                     expiry_sec: 3600,
                     witness: true,
@@ -455,7 +450,7 @@ describe('RLN Client Integration', () => {
                     asset_id: 'test_asset_id',
                     witness: true,
                 };
-                const invoice = await client.rln.createLNInvoice(request);
+                const invoice = await client.createLNInvoice(request);
 
                 expect(invoice).toBeDefined();
                 expect(invoice).toHaveProperty('invoice');
@@ -467,10 +462,10 @@ describe('RLN Client Integration', () => {
         it('should decode lightning invoice', async () => {
             try {
                 // First create an invoice
-                const created = await client.rln.createLNInvoice({ amnt_msat: 10000 });
+                const created = await client.createLNInvoice({ amnt_msat: 10000 });
 
                 // Then decode it
-                const decoded = await client.rln.decodeLNInvoice(created.invoice);
+                const decoded = await client.decodeLNInvoice(created.invoice);
 
                 expect(decoded).toBeDefined();
                 expect(decoded).toHaveProperty('payment_hash');
@@ -496,12 +491,12 @@ describe('RLN Client Integration', () => {
 
         it('should decode witness invoice', async () => {
             try {
-                const created = await client.rln.createLNInvoice({
+                const created = await client.createLNInvoice({
                     amnt_msat: 10000,
                     witness: true,
                 });
 
-                const decoded = await client.rln.decodeLNInvoice(created.invoice);
+                const decoded = await client.decodeLNInvoice(created.invoice);
 
                 expect(decoded).toBeDefined();
                 expect((decoded as any).payment_hash).toMatch(/^[0-9a-f]{64}$/i);
@@ -516,7 +511,7 @@ describe('RLN Client Integration', () => {
                 const request = {
                     invoice: 'invalid_invoice_string',
                 };
-                await client.rln.decodeLNInvoice(request);
+                await client.decodeLNInvoice(request);
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -527,7 +522,7 @@ describe('RLN Client Integration', () => {
 
         it('should list payments', async () => {
             try {
-                const payments = (await client.rln.listPayments()).payments || [];
+                const payments = (await client.listPayments()).payments || [];
 
                 expect(Array.isArray(payments)).toBe(true);
 
@@ -568,7 +563,7 @@ describe('RLN Client Integration', () => {
                     amt_msat: 1000,
                 };
 
-                const keysendResponse = await client.rln.keysend(keysendRequest);
+                const keysendResponse = await client.keysend(keysendRequest);
 
                 expect(keysendResponse).toBeDefined();
                 expect(keysendResponse).toHaveProperty('payment_hash');
@@ -595,7 +590,7 @@ describe('RLN Client Integration', () => {
                     asset_amount: 100,
                 };
 
-                const response = await client.rln.keysend(request);
+                const response = await client.keysend(request);
 
                 expect(response).toBeDefined();
                 expect(response).toHaveProperty('payment_hash');
@@ -609,14 +604,14 @@ describe('RLN Client Integration', () => {
         it('should send payment via invoice (different from keysend)', async () => {
             try {
                 // First create an invoice
-                const invoiceResponse = await client.rln.createLNInvoice({ amnt_msat: 1000 });
+                const invoiceResponse = await client.createLNInvoice({ amnt_msat: 1000 });
 
                 // SendPayment should return payment_secret, NOT payment_preimage
                 const sendPaymentRequest = {
                     invoice: invoiceResponse.invoice,
                 };
 
-                const sendPaymentResponse = await client.rln.sendPayment(sendPaymentRequest);
+                const sendPaymentResponse = await client.sendPayment(sendPaymentRequest);
 
                 expect(sendPaymentResponse).toBeDefined();
                 expect(sendPaymentResponse).toHaveProperty('payment_hash');
@@ -636,7 +631,7 @@ describe('RLN Client Integration', () => {
                     amt_msat: 1000,
                 };
 
-                await client.rln.keysend(request);
+                await client.keysend(request);
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -651,7 +646,7 @@ describe('RLN Client Integration', () => {
                     invoice: 'invalid_invoice_string',
                 };
 
-                await client.rln.sendPayment(request);
+                await client.sendPayment(request);
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -665,7 +660,7 @@ describe('RLN Client Integration', () => {
         it('should create RGB invoice', async () => {
             try {
                 // Get available assets first
-                const assets = allNodeAssets(await client.rln.listAssets());
+                const assets = allNodeAssets(await client.listAssets());
 
                 if (assets.length === 0) {
                     console.warn('No RGB assets available to create invoice');
@@ -673,7 +668,7 @@ describe('RLN Client Integration', () => {
                 }
 
                 const assetId = assets[0].asset_id;
-                const invoice = await client.rln.createRgbInvoice({
+                const invoice = await client.createRgbInvoice({
                     asset_id: assetId,
                     duration_seconds: 86400,
                 });
@@ -695,7 +690,7 @@ describe('RLN Client Integration', () => {
 
         it('should create RGB invoice with witness', async () => {
             try {
-                const assets = allNodeAssets(await client.rln.listAssets());
+                const assets = allNodeAssets(await client.listAssets());
 
                 if (assets.length === 0) {
                     console.warn('No RGB assets available to create witness invoice');
@@ -703,7 +698,7 @@ describe('RLN Client Integration', () => {
                 }
 
                 const assetId = assets[0].asset_id;
-                const invoice = await client.rln.createRgbInvoice({
+                const invoice = await client.createRgbInvoice({
                     asset_id: assetId,
                     witness: true,
                     duration_seconds: 86400,
@@ -720,7 +715,7 @@ describe('RLN Client Integration', () => {
 
         it('should decode RGB invoice', async () => {
             try {
-                const assets = allNodeAssets(await client.rln.listAssets());
+                const assets = allNodeAssets(await client.listAssets());
 
                 if (assets.length === 0) {
                     console.warn('No RGB assets available to create invoice for decoding');
@@ -728,11 +723,11 @@ describe('RLN Client Integration', () => {
                 }
 
                 const assetId = assets[0].asset_id;
-                const created = await client.rln.createRgbInvoice({
+                const created = await client.createRgbInvoice({
                     asset_id: assetId,
                 });
 
-                const decoded = await client.rln.decodeRgbInvoice({ invoice: created.invoice });
+                const decoded = await client.decodeRgbInvoice({ invoice: created.invoice });
 
                 expect(decoded).toBeDefined();
                 expect(decoded).toHaveProperty('asset_id');
@@ -745,7 +740,7 @@ describe('RLN Client Integration', () => {
 
         it('should fail to decode invalid RGB invoice', async () => {
             try {
-                await client.rln.decodeRgbInvoice({ invoice: 'invalid_rgb_invoice' });
+                await client.decodeRgbInvoice({ invoice: 'invalid_rgb_invoice' });
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -761,7 +756,7 @@ describe('RLN Client Integration', () => {
                 const request = {
                     password: 'test_password_123',
                 };
-                const response = await client.rln.initWallet(request);
+                const response = await client.initWallet(request);
 
                 expect(response).toBeDefined();
                 // Should return wallet seed or confirmation
@@ -773,7 +768,7 @@ describe('RLN Client Integration', () => {
         it('should unlock wallet', async () => {
             try {
                 const request = buildUnlockRequest('test_password_123');
-                const response = await client.rln.unlockWallet(request);
+                const response = await client.unlockWallet(request);
 
                 expect(response).toBeDefined();
             } catch (e: unknown) {
@@ -784,7 +779,7 @@ describe('RLN Client Integration', () => {
         it('should fail to unlock with wrong password', async () => {
             try {
                 const request = buildUnlockRequest('wrong_password');
-                await client.rln.unlockWallet(request);
+                await client.unlockWallet(request);
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -795,7 +790,7 @@ describe('RLN Client Integration', () => {
 
         it('should lock wallet', async () => {
             try {
-                const response = await client.rln.lockWallet();
+                const response = await client.lockWallet();
 
                 expect(response).toBeDefined();
             } catch (e: unknown) {
@@ -808,9 +803,9 @@ describe('RLN Client Integration', () => {
                 const request = buildUnlockRequest('test_password_lifecycle');
 
                 // Unlock -> Lock -> Unlock again
-                await client.rln.unlockWallet(request);
-                await client.rln.lockWallet();
-                await client.rln.unlockWallet(request);
+                await client.unlockWallet(request);
+                await client.lockWallet();
+                await client.unlockWallet(request);
 
                 // Should not throw
                 expect(true).toBe(true);
@@ -824,7 +819,7 @@ describe('RLN Client Integration', () => {
         it('should whitelist swap', async () => {
             try {
                 const swapstring = 'test_swap_string'; // Would need real swap string
-                await client.rln.whitelistSwap(swapstring);
+                await client.whitelistSwap(swapstring);
 
                 // Should not throw
                 expect(true).toBe(true);
@@ -835,7 +830,7 @@ describe('RLN Client Integration', () => {
 
         it('should fail to whitelist invalid swap string', async () => {
             try {
-                await client.rln.whitelistSwap('');
+                await client.whitelistSwap('');
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -846,33 +841,12 @@ describe('RLN Client Integration', () => {
     });
 
     describe('Error Handling', () => {
-        it('should handle node not configured error', async () => {
-            try {
-                // Create client without node URL
-                const clientNoNode = KaleidoClient.create({
-                    baseUrl: TEST_API_URL,
-                });
-
-                expect(clientNoNode.hasNode()).toBe(false);
-
-                await clientNoNode.rln.getNodeInfo();
-                throw new Error('Should have thrown');
-            } catch (e: unknown) {
-                if ((e as Error).message === 'Should have thrown') throw e;
-                // Should get NodeNotConfigured error
-                expect(e).toBeDefined();
-            }
-        }, 30000);
-
         it('should handle network errors gracefully', async () => {
             try {
                 // Create client with invalid node URL
-                const clientBadNode = KaleidoClient.create({
-                    baseUrl: TEST_API_URL,
-                    nodeUrl: 'http://invalid-node-url:9999',
-                });
+                const clientBadNode = RlnClient.create({ nodeUrl: 'http://invalid-node-url:9999' });
 
-                await clientBadNode.rln.getNodeInfo();
+                await clientBadNode.getNodeInfo();
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -886,7 +860,7 @@ describe('RLN Client Integration', () => {
                 const request = {
                     asset_id: 'definitely_invalid_asset_id',
                 };
-                await client.rln.getAssetBalance(request);
+                await client.getAssetBalance(request);
                 throw new Error('Should have thrown');
             } catch (e: unknown) {
                 if ((e as Error).message === 'Should have thrown') throw e;
@@ -901,10 +875,10 @@ describe('RLN Client Integration', () => {
     describe('Type Safety', () => {
         it('should return properly typed responses', async () => {
             try {
-                const channels = (await client.rln.listChannels()).channels || [];
-                const peers = (await client.rln.listPeers()).peers || [];
-                const assets = allNodeAssets(await client.rln.listAssets());
-                const payments = (await client.rln.listPayments()).payments || [];
+                const channels = (await client.listChannels()).channels || [];
+                const peers = (await client.listPeers()).peers || [];
+                const assets = allNodeAssets(await client.listAssets());
+                const payments = (await client.listPayments()).payments || [];
 
                 // TypeScript should enforce these are arrays
                 expect(Array.isArray(channels)).toBe(true);
@@ -919,17 +893,17 @@ describe('RLN Client Integration', () => {
         it('should handle optional parameters correctly', async () => {
             try {
                 // All parameters optional
-                const invoice1 = await client.rln.createLNInvoice({});
+                const invoice1 = await client.createLNInvoice({});
                 expect(invoice1).toBeDefined();
 
                 // Some parameters
-                const invoice2 = await client.rln.createLNInvoice({
+                const invoice2 = await client.createLNInvoice({
                     amount_msat: 10000,
                 });
                 expect(invoice2).toBeDefined();
 
                 // All parameters
-                const invoice3 = await client.rln.createLNInvoice({
+                const invoice3 = await client.createLNInvoice({
                     amount_msat: 10000,
                     timeout_seconds: 3600,
                     description: undefined,

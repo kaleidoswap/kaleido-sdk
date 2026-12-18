@@ -1,7 +1,5 @@
 """
-HTTP Client for Kaleidoswap API
-
-Single async HTTP client (httpx) shared by both Maker and Node APIs.
+HTTP client for the RGB Lightning Node API (httpx).
 """
 
 from __future__ import annotations
@@ -15,12 +13,12 @@ from pydantic import BaseModel
 
 from ._logging import get_logger
 from .errors import (
-    KaleidoError,
     NetworkError,
+    RlnError,
     TimeoutError,
     map_http_error,
 )
-from .types import KaleidoConfig
+from .types import RlnConfig
 
 T = TypeVar("T", bound=BaseModel)
 
@@ -29,13 +27,12 @@ _log = get_logger("http")
 
 class HttpClient:
     """
-    Async HTTP client for Kaleidoswap APIs.
+    Async HTTP client for the RGB Lightning Node API.
 
-    Uses a single httpx.AsyncClient for both Maker and Node requests,
-    building full URLs from the configured base_url / node_url.
+    Uses a single httpx.AsyncClient, building full URLs from the configured node_url.
     """
 
-    def __init__(self, config: KaleidoConfig) -> None:
+    def __init__(self, config: RlnConfig) -> None:
         self._config = config
         self._client: httpx.AsyncClient | None = None
 
@@ -60,28 +57,8 @@ class HttpClient:
     # URL helpers
     # =========================================================================
 
-    def _maker_url(self, path: str) -> str:
-        return f"{self._config.base_url.rstrip('/')}{path}"
-
     def _node_url(self, path: str) -> str:
-        if self._config.node_url is None:
-            raise KaleidoError(
-                code="NODE_NOT_CONFIGURED",
-                message="Node API client not configured. Provide node_url in configuration.",
-            )
         return f"{self._config.node_url.rstrip('/')}{path}"
-
-    # =========================================================================
-    # Capabilities
-    # =========================================================================
-
-    def has_node_client(self) -> bool:
-        """Check if Node API client is configured."""
-        return self._config.node_url is not None
-
-    def enable_node_client(self, node_url: str) -> None:
-        """Enable Node API client with a URL."""
-        self._config.node_url = node_url
 
     # =========================================================================
     # Response / retry
@@ -174,7 +151,7 @@ class HttpClient:
                         retries,
                         type(e).__name__,
                     )
-            except KaleidoError as e:
+            except RlnError as e:
                 if e.is_retryable() and attempt < retries:
                     last_error = e
                     delay = 2**attempt
@@ -205,32 +182,6 @@ class HttpClient:
         return data
 
     # =========================================================================
-    # Maker API
-    # =========================================================================
-
-    async def maker_get(
-        self,
-        path: str,
-        params: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Make GET request to Maker API."""
-        return await self._request("GET", self._maker_url(path), params=params)
-
-    async def maker_post(
-        self,
-        path: str,
-        data: dict[str, Any] | BaseModel | None = None,
-        params: dict[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Make POST request to Maker API."""
-        return await self._request(
-            "POST",
-            self._maker_url(path),
-            json=self._serialize_body(data),
-            params=params,
-        )
-
-    # =========================================================================
     # Node API
     # =========================================================================
 
@@ -259,7 +210,7 @@ class HttpClient:
     async def node_post_multipart(
         self,
         path: str,
-        files: dict[str, tuple[str, bytes, str]],
+        files: dict[str, tuple[str, bytes, str]] | list[tuple[str, tuple[str, bytes, str]]],
         data: dict[str, Any] | None = None,
         params: dict[str, Any] | None = None,
     ) -> dict[str, Any]:

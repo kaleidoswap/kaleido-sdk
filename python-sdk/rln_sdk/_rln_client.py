@@ -7,7 +7,8 @@ All Node API endpoints use POST method (except for some GET endpoints).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+import logging
+from types import TracebackType
 
 # Import NetworkInfoResponse from generated types
 from ._generated.node_types import (
@@ -43,6 +44,8 @@ from ._generated.node_types import (
     GetAssetMediaResponse,
     GetChannelIdRequest,
     GetChannelIdResponse,
+    GetConsignmentRequest,
+    GetConsignmentResponse,
     GetPaymentRequest,
     GetPaymentResponse,
     GetSwapRequest,
@@ -63,6 +66,8 @@ from ._generated.node_types import (
     IssueAssetUDAResponse,
     KeysendRequest,
     KeysendResponse,
+    LinkRequest,
+    LinkResponse,
     ListAssetsRequest,
     ListAssetsResponse,
     ListChannelsResponse,
@@ -85,7 +90,12 @@ from ._generated.node_types import (
     OpenChannelResponse,
     PostAssetMediaRequest,
     PostAssetMediaResponse,
+    ProvideOutOfBandAckRequest,
+    ProvideOutOfBandAckResponse,
+    ProvideOutOfBandConsignmentRequest,
+    ProvideOutOfBandConsignmentResponse,
     RefreshRequest,
+    RefreshResponse,
     RestoreRequest,
     RevokeTokenRequest,
     RgbInvoiceRequest,
@@ -106,11 +116,10 @@ from ._generated.node_types import (
     UnlockRequest,
 )
 from ._generated.node_types import NetworkInfoResponse as NodeNetworkInfoResponse
-from ._logging import get_logger
+from ._http_client import HttpClient
+from ._logging import apply_log_level, get_logger
 from .errors import TimeoutError
-
-if TYPE_CHECKING:
-    from ._http_client import HttpClient
+from .types import RlnConfig
 
 _log = get_logger("rln")
 
@@ -132,12 +141,71 @@ class RlnClient:
 
     def __init__(self, http: HttpClient) -> None:
         """
-        Initialize RlnClient.
+        Initialize RlnClient on an existing HTTP client.
+
+        Use `RlnClient.create()` or `RlnClient.from_config()` instead.
 
         Args:
             http: HTTP client for API communication
         """
         self._http = http
+
+    @classmethod
+    def create(
+        cls,
+        node_url: str,
+        api_key: str | None = None,
+        timeout: float = 30.0,
+        max_retries: int = 0,
+        log_level: int | str = logging.WARNING,
+    ) -> RlnClient:
+        """
+        Create a client for the RGB Lightning Node at `node_url`.
+
+        Args:
+            node_url: URL of the node API (e.g. http://localhost:3001)
+            api_key: Optional bearer token, for nodes started with authentication
+            timeout: Request timeout in seconds (default: 30)
+            max_retries: Retries on timeouts, network errors and 5xx responses (default: 0).
+                Node calls are not idempotent: only enable retries for reads.
+            log_level: Python logging level for the SDK loggers (default: logging.WARNING)
+
+        Example:
+            ```python
+            async with RlnClient.create("http://localhost:3001") as node:
+                info = await node.get_node_info()
+            ```
+        """
+        return cls.from_config(
+            RlnConfig(
+                node_url=node_url,
+                api_key=api_key,
+                timeout=timeout,
+                max_retries=max_retries,
+                log_level=log_level,
+            )
+        )
+
+    @classmethod
+    def from_config(cls, config: RlnConfig) -> RlnClient:
+        """Create a client from an `RlnConfig`."""
+        apply_log_level(config.log_level)
+        return cls(HttpClient(config))
+
+    async def close(self) -> None:
+        """Close the HTTP connections."""
+        await self._http.close()
+
+    async def __aenter__(self) -> RlnClient:
+        return self
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        await self.close()
 
     # =========================================================================
     # Wallet Management
@@ -331,6 +399,7 @@ class RlnClient:
             "uda": data.get("uda") or [],
             "cfa": data.get("cfa") or [],
             "ifa": data.get("ifa") or [],
+            "bfa": data.get("bfa") or [],
         }
         return ListAssetsResponse.model_validate(data)
 
@@ -480,16 +549,80 @@ class RlnClient:
         data = await self._http.node_post("/listtransfers", body)
         return ListTransfersResponse.model_validate(data)
 
-    async def refresh_transfers(self, body: RefreshRequest | None = None) -> None:
+    async def refresh_transfers(self, body: RefreshRequest | None = None) -> RefreshResponse:
         """
         Refresh pending RGB transfers.
 
         Args:
             body: Optional refresh request
+
+        Returns:
+            The transfers whose status changed
         """
-        await self._http.node_post(
+        data = await self._http.node_post(
             "/refreshtransfers", body or RefreshRequest(skip_sync=False, filter=[])
         )
+        return RefreshResponse.model_validate(data)
+
+    async def get_consignment(self, body: GetConsignmentRequest) -> GetConsignmentResponse:
+        """
+        Get the consignment of an asset sent with the given transaction.
+
+        Args:
+            body: Request with asset_id and txid
+        """
+        data = await self._http.node_post("/getconsignment", body)
+        return GetConsignmentResponse.model_validate(data)
+
+    async def provide_out_of_band_consignment(
+        self, body: ProvideOutOfBandConsignmentRequest
+    ) -> ProvideOutOfBandConsignmentResponse:
+        """
+        Hand a consignment received out of band (not through a proxy) to the node.
+
+        Args:
+            body: Request with the consignment file and the optional asset media files
+        """
+        _log.info("rln.provide_out_of_band_consignment()")
+        files: list[tuple[str, tuple[str, bytes, str]]] = [
+            ("file", ("consignment", body.file, "application/octet-stream"))
+        ]
+        for index, media in enumerate(body.media or []):
+            files.append(("media", (f"media-{index}", media, "application/octet-stream")))
+        data = await self._http.node_post_multipart("/provideoutofbandconsignment", files=files)
+        return ProvideOutOfBandConsignmentResponse.model_validate(data)
+
+    async def provide_out_of_band_ack(
+        self, body: ProvideOutOfBandAckRequest
+    ) -> ProvideOutOfBandAckResponse:
+        """
+        Provide the ACK of a recipient for a consignment sent out of band.
+
+        Args:
+            body: Request with the recipient_id
+        """
+        _log.info("rln.provide_out_of_band_ack(): recipient_id=%s", body.recipient_id)
+        data = await self._http.node_post("/provideoutofbandack", body)
+        return ProvideOutOfBandAckResponse.model_validate(data)
+
+    async def link(self, body: LinkRequest) -> LinkResponse:
+        """
+        Link an IFA contract to another contract on-chain, spending its link right.
+
+        A contract can be linked only once.
+
+        Args:
+            body: Request with asset_id, linked_to_contract, fee_rate and min_confirmations
+        """
+        _log.info(
+            "rln.link(): asset_id=%s linked_to_contract=%s",
+            body.asset_id,
+            body.linked_to_contract,
+        )
+        data = await self._http.node_post("/link", body)
+        result = LinkResponse.model_validate(data)
+        _log.info("rln.link() -> txid=%s", result.txid)
+        return result
 
     async def sync_rgb_wallet(self, body: SyncRequest | None = None) -> None:
         """Sync the RGB wallet with the blockchain."""

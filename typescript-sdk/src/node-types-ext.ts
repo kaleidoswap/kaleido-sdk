@@ -19,6 +19,7 @@ export {
     AssetSchema,
     BitcoinNetwork,
     ChannelStatus,
+    Encryption,
     HTLCStatus,
     IndexerProtocol,
     InvoiceStatus,
@@ -123,6 +124,8 @@ export type IssueAssetCFARequest = RequestBody<'/issueassetcfa', 'post'>;
 export type IssueAssetCFAResponse = ResponseSuccess<'/issueassetcfa', 'post'>;
 export type IssueAssetUDARequest = RequestBody<'/issueassetuda', 'post'>;
 export type IssueAssetUDAResponse = ResponseSuccess<'/issueassetuda', 'post'>;
+export type LinkRequest = RequestBody<'/link', 'post'>;
+export type LinkResponse = ResponseSuccess<'/link', 'post'>;
 
 // ============================================================================
 // Transfers
@@ -133,6 +136,18 @@ export type AssetFilter = components['schemas']['AssetFilter'];
 export type ListTransfersResponse = ResponseSuccess<'/listtransfers', 'post'>;
 export type FailTransfersRequest = RequestBody<'/failtransfers', 'post'>;
 export type FailTransfersResponse = ResponseSuccess<'/failtransfers', 'post'>;
+export type GetConsignmentRequest = RequestBody<'/getconsignment', 'post'>;
+export type GetConsignmentResponse = ResponseSuccess<'/getconsignment', 'post'>;
+export type ProvideOutOfBandAckRequest = RequestBody<'/provideoutofbandack', 'post'>;
+export type ProvideOutOfBandAckResponse = ResponseSuccess<'/provideoutofbandack', 'post'>;
+export type ProvideOutOfBandConsignmentRequest = RequestBody<
+    '/provideoutofbandconsignment',
+    'post'
+>;
+export type ProvideOutOfBandConsignmentResponse = ResponseSuccess<
+    '/provideoutofbandconsignment',
+    'post'
+>;
 export type SyncRequest = RequestBody<'/sync', 'post'>;
 export type SyncOptions = components['schemas']['SyncOptions'];
 export type SyncKeychain = components['schemas']['SyncKeychain'];
@@ -222,6 +237,8 @@ export type RevokeTokenRequest = RequestBody<'/revoketoken', 'post'>;
 export type EstimateFeeRequest = RequestBody<'/estimatefee', 'post'>;
 export type EstimateFeeResponse = ResponseSuccess<'/estimatefee', 'post'>;
 export type RefreshRequest = components['schemas']['RefreshRequest'];
+export type RefreshResponse = components['schemas']['RefreshResponse'];
+export type RefreshedTransfer = components['schemas']['RefreshedTransfer'];
 
 // ============================================================================
 // Schema types — commonly used models (matching Python SDK exports)
@@ -233,10 +250,20 @@ export type NodeComponents = components;
 export type AssetNIA = components['schemas']['AssetNIA'];
 export type AssetCFA = components['schemas']['AssetCFA'];
 export type AssetUDA = components['schemas']['AssetUDA'];
+export type AssetIFA = components['schemas']['AssetIFA'];
+export type AssetBFA = components['schemas']['AssetBFA'];
+export type RejectListInfoUrl = components['schemas']['RejectListInfoUrl'];
+export type RejectListInfoEvm = components['schemas']['RejectListInfoEvm'];
+export type EvmChain = components['schemas']['EvmChain'];
+export type EvmContractInfo = components['schemas']['EvmContractInfo'];
+export type BitcoindAuth = components['schemas']['BitcoindAuth'];
+export type BitcoindAuthUserPass = components['schemas']['BitcoindAuthUserPass'];
 // Assignment schemas
 export type AssignmentAny = components['schemas']['AssignmentAny'];
 export type AssignmentFungible = components['schemas']['AssignmentFungible'];
 export type AssignmentInflationRight = components['schemas']['AssignmentInflationRight'];
+export type AssignmentLinkRight = components['schemas']['AssignmentLinkRight'];
+export type AssignmentMintRight = components['schemas']['AssignmentMintRight'];
 export type AssignmentNonFungible = components['schemas']['AssignmentNonFungible'];
 
 // Core entity schemas

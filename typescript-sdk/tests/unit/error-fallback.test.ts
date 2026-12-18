@@ -1,61 +1,26 @@
 import { describe, it, expect, vi } from 'vitest';
-import { MakerClient } from '../../src/maker-client.js';
-import { HttpClient } from '../../src/http-client.js';
+import { RlnClient, type RlnNodeClient } from '../../src/rln-client.js';
 import { APIError, ValidationError } from '../../src/errors.js';
 
-// Mock HttpClient
 const mockPost = vi.fn();
-const mockGet = vi.fn();
+const transport: RlnNodeClient = { GET: vi.fn(), POST: mockPost };
 
-const mockHttpClient = {
-    maker: {
-        POST: mockPost,
-        GET: mockGet,
-    },
-} as unknown as HttpClient;
+describe('RlnClient error mapping', () => {
+    const client = new RlnClient(undefined, undefined, transport);
 
-describe('MakerClient Error Handling Reproduction', () => {
-    const client = new MakerClient(mockHttpClient);
-
-    it('should default to APIError (500) if response is missing', async () => {
-        // Simulate openapi-fetch result where response is missing but error is present
-        // This is an edge case - in practice, openapi-fetch should always provide response
-        mockPost.mockResolvedValue({
-            data: undefined,
-            error: {
-                detail: 'Asset misma tch in RGB invoice. Expected X but got Y.',
-            },
-            // response: undefined // Missing response
-        });
-
-        try {
-            await client.initSwap({} as any);
-            expect(true).toBe(false); // Should not reach here
-        } catch (error: any) {
-            // When response is missing, we default to 500 status
-            expect(error).toBeInstanceOf(APIError);
-            expect(error.statusCode).toBe(500);
-        }
+    it('defaults to APIError (500) when the response is missing', async () => {
+        mockPost.mockResolvedValue({ data: undefined, error: { error: 'boom' } });
+        const err = await client.sendBtc({} as never).catch((e: unknown) => e);
+        expect(err).toBeInstanceOf(APIError);
+        expect((err as APIError).statusCode).toBe(500);
     });
 
-    it('should throw 400 if response object is present with status 400', async () => {
-        // Simulate openapi-fetch result where response IS present
+    it('maps a 400 response to ValidationError', async () => {
         mockPost.mockResolvedValue({
             data: undefined,
-            error: {
-                detail: 'Asset mismatch in RGB invoice',
-            },
-            response: {
-                status: 400,
-                statusText: 'Bad Request',
-            } as Response,
+            error: { error: 'Invalid address' },
+            response: { status: 400, statusText: 'Bad Request' } as Response,
         });
-
-        try {
-            await client.initSwap({} as any);
-            expect(true).toBe(false); // Should not reach here
-        } catch (error: any) {
-            expect(error).toBeInstanceOf(ValidationError);
-        }
+        await expect(client.sendBtc({} as never)).rejects.toBeInstanceOf(ValidationError);
     });
 });

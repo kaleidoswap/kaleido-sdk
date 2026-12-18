@@ -66,9 +66,9 @@ TYPESCRIPT_SDK := typescript-sdk
 PYTHON_SDK := python-sdk
 
 # OpenAPI spec sources and primary generated outputs (used for timestamp-based skipping)
-SPECS := specs/kaleidoswap.json specs/rgb-lightning-node.yaml
-PYTHON_GENERATED := python-sdk/kaleido_sdk/_generated/api_types.py
-TS_GENERATED     := typescript-sdk/src/generated/api-types.ts
+SPECS := specs/rgb-lightning-node.yaml
+PYTHON_GENERATED := python-sdk/rln_sdk/_generated/node_types.py
+TS_GENERATED     := typescript-sdk/src/generated/node-types.ts
 
 # ============================================================================
 # Build targets
@@ -104,15 +104,15 @@ test-python-sdk:
 
 check-format-python:
 	@echo "🔍 Checking Python SDK formatting..."
-	cd $(PYTHON_SDK) && uvx ruff format --check kaleido_sdk tests
+	cd $(PYTHON_SDK) && uvx ruff format --check rln_sdk tests
 
 check-lint-python:
 	@echo "🔍 Checking Python SDK lint..."
-	cd $(PYTHON_SDK) && uvx ruff check kaleido_sdk tests
+	cd $(PYTHON_SDK) && uvx ruff check rln_sdk tests
 
 typecheck-python:
 	@echo "📝 Type checking Python SDK..."
-	cd $(PYTHON_SDK) && uvx --with . pyright kaleido_sdk
+	cd $(PYTHON_SDK) && uvx --with . pyright rln_sdk
 
 check-python: check-format-python check-lint-python typecheck-python
 	@echo "✅ Python SDK format, lint, and type checks passed!"
@@ -126,7 +126,7 @@ check: check-python check-typescript
 
 fix-python:
 	@echo "🔧 Auto-fixing Python SDK..."
-	cd $(PYTHON_SDK) && uvx ruff format kaleido_sdk tests && uvx ruff check --fix kaleido_sdk tests
+	cd $(PYTHON_SDK) && uvx ruff format rln_sdk tests && uvx ruff check --fix rln_sdk tests
 	@echo "✅ Python SDK fixed!"
 
 fix-typescript: $(TYPESCRIPT_SDK)/node_modules/.modules.yaml
@@ -223,10 +223,10 @@ sync-version:
 	@VER="$(VERSION)"; VER="$${VER#v}"; \
 	echo "Updating SDK versions to $$VER"; \
 	perl -i -pe "s/^version = \".*\"/version = \"$$VER\"/" $(PYTHON_SDK)/pyproject.toml; \
-	perl -i -pe "s/^__version__ = \".*\"/__version__ = \"$$VER\"/" $(PYTHON_SDK)/kaleido_sdk/__init__.py; \
-	perl -i -pe "s/^__version__ = \".*\"/__version__ = \"$$VER\"/" $(PYTHON_SDK)/kaleido_sdk/client.py; \
+	perl -i -pe "s/^__version__ = \".*\"/__version__ = \"$$VER\"/" $(PYTHON_SDK)/rln_sdk/__init__.py; \
 	(cd $(PYTHON_SDK) && uv lock); \
 	perl -i -pe "s/\"version\":\s*\"[^\"]+\"/\"version\": \"$$VER\"/" $(TYPESCRIPT_SDK)/package.json; \
+	perl -i -pe "s/^export const SDK_VERSION = '.*';/export const SDK_VERSION = '$$VER';/" $(TYPESCRIPT_SDK)/src/index.ts; \
 	echo "✅ Version synced across SDKs"; \
 	$(MAKE) versions
 

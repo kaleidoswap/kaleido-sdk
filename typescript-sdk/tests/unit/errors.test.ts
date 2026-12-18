@@ -6,7 +6,7 @@
 
 import { describe, it, expect } from 'vitest';
 import {
-    KaleidoError,
+    RlnError,
     ValidationError,
     NotFoundError,
     APIError,
@@ -17,10 +17,10 @@ import {
 } from '../../src/errors.js';
 
 describe('Error Classes', () => {
-    it('KaleidoError should extend Error', () => {
-        const error = new KaleidoError('TEST_ERROR', 'Test message');
+    it('RlnError should extend Error', () => {
+        const error = new RlnError('TEST_ERROR', 'Test message');
         expect(error).toBeInstanceOf(Error);
-        expect(error.name).toBe('KaleidoError');
+        expect(error.name).toBe('RlnError');
         expect(error.code).toBe('TEST_ERROR');
         expect(error.message).toBe('Test message');
     });

@@ -13,7 +13,6 @@
  * endpoints reject with a clear error.
  */
 
-import { HttpClient } from './http-client.js';
 import { LogState } from './logging.js';
 import { NWCClient } from './nwc-client.js';
 import { RlnClient, type RlnNodeClient } from './rln-client.js';
@@ -77,12 +76,12 @@ export class NwcRlnNodeClient implements RlnNodeClient {
  * Build an {@link RlnClient} that talks to the node over NWC.
  *
  * @example
- * import { NWCClient } from 'kaleido-sdk/nwc';
- * import { createNwcRlnClient } from 'kaleido-sdk/nwc';
+ * import { NWCClient } from '@kaleidoswap/rln-sdk/nwc';
+ * import { createNwcRlnClient } from '@kaleidoswap/rln-sdk/nwc';
  * const rln = createNwcRlnClient(new NWCClient(connectionUri));
  * const info = await rln.getNodeInfo();
  * const assets = await rln.listAssets();
  */
 export function createNwcRlnClient(nwc: NWCClient, logState: LogState = new LogState()): RlnClient {
-    return new RlnClient(new HttpClient({}), logState, new NwcRlnNodeClient(nwc));
+    return new RlnClient(undefined, logState, new NwcRlnNodeClient(nwc));
 }
