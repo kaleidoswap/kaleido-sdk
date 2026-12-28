@@ -229,6 +229,9 @@ jobs:
   deploy-npm:
     runs-on: ubuntu-latest
     needs: build-typescript-sdk
+    permissions:
+      contents: read
+      id-token: write  # npm trusted publishing and provenance
     environment:
       name: npm
       url: https://www.npmjs.com/package/@kaleidoswap/rln-sdk
@@ -239,7 +242,7 @@ jobs:
           version: 10.30.3
       - uses: actions/setup-node@v5
         with:
-          node-version: ${{ env.NODE_VERSION }}
+          node-version: 22
           cache: pnpm
           cache-dependency-path: typescript-sdk/pnpm-lock.yaml
       - name: Download dist
@@ -250,6 +253,10 @@ jobs:
       - name: Install dependencies
         working-directory: typescript-sdk
         run: pnpm install --frozen-lockfile
+      # Trusted publishing needs npm 11.5.1 or later.
+      - name: Install the npm CLI used to publish
+        run: npm install --global npm@11.21.3 --ignore-scripts --no-audit --no-fund
+
       - name: Publish to npm
         working-directory: typescript-sdk
         run: |
@@ -261,5 +268,5 @@ jobs:
             TAG="latest"
           fi
           echo "Publishing with tag: $TAG"
-          echo "//registry.npmjs.org/:_authToken=${{ secrets.NPM_TOKEN }}" > .npmrc
-          pnpm publish --tag $TAG --access public --no-git-checks
+          pnpm pack --pack-destination "$RUNNER_TEMP/npm"
+          npm publish "$RUNNER_TEMP"/npm/*.tgz --tag "$TAG" --provenance --access public

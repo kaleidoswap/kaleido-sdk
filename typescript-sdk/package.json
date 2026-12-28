@@ -14,7 +14,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kaleidoswap/rln-sdk",
+    "url": "git+https://github.com/kaleidoswap/kaleido-sdk.git",
     "directory": "typescript-sdk"
   },
   "type": "module",
