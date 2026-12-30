@@ -20,7 +20,7 @@ if ! command -v uvx &> /dev/null; then
     echo "   Install with: curl -LsSf https://astral.sh/uv/install.sh | sh"
     exit 1
 fi
-CODEGEN_VERSION="0.72.2"
+CODEGEN_VERSION="0.81.0"
 CODEGEN_CMD=(uvx --from "datamodel-code-generator[ruff]==$CODEGEN_VERSION" datamodel-codegen)
 
 mkdir -p "$OUTPUT_DIR"
